@@ -61,69 +61,79 @@ export function reader(deadlineAt, query = tursoQuery) {
 
 export async function measure(now = new Date(), one = reader(Date.now() + READS_BUDGET_MS)) {
   const ev = events();
-  const fb = feedback();
   const since29 = jakartaMidnight(new Date(now.getTime() - (BASELINE_DAYS + 1) * DAY_MS));
   const today0 = jakartaMidnight(now);
   const yday0 = jakartaMidnight(new Date(now.getTime() - DAY_MS));
 
-  // Independent reads run together so the slowest one sets the time, and a retry
-  // has room. Same rows read as before, except the baseline no longer counts
-  // distinct visitors over 29 days (only yesterday's number is used): visitors
-  // come from a one-day read.
-  const [days, visitors, [[a1]], [[a2n, a2low]], [[a3n, a3twin]], [[a6]], rejects, notes, [[a5total, a5down]], featureRequests] =
-    await Promise.all([
-      one(ev,
-        `select substr(datetime(ts, '+7 hours'), 1, 10) as d, count(distinct session_id)
-         from events where ts >= ? and ts < ? and session_id <> ? group by d`,
-        [since29, today0, MARKER]),
-      one(ev,
-        `select count(distinct visitor_id) from events where ts >= ? and ts < ? and session_id <> ?`,
-        [yday0, today0, MARKER]),
-      one(ev,
-        `select count(*) from events where event in ('ganti_tap','ganti_commit') and ts > ?`,
-        [ago(now, 2 * DAY_MS)]),
-      one(ev,
-        `select count(*), coalesce(sum(json_extract(props,'$.weight_ratio') in ('lower','much-lower')),0)
-         from events where event = 'visual_oracle' and ts > ?`, [ago(now, 7 * DAY_MS)]),
-      one(ev,
-        `select count(*), coalesce(sum(json_extract(props,'$.path') = 'twin'),0)
-         from events where event = 'insert' and ts > ?`, [ago(now, 7 * DAY_MS)]),
-      one(ev,
-        `with s as (
-           select session_id,
-                  sum(event = 'failure' and not (json_extract(props,'$.stage') = 'import'
-                      and json_extract(props,'$.reason') in ('encrypted','corrupt'))) as hard_fails,
-                  sum(event = 'export') as exports,
-                  sum(event in ('ganti_commit','tool_use')) as work
-           from events where ts > ? and session_id <> ? group by session_id)
-         select count(*) from s where hard_fails > 0 and exports = 0 and work > 0`,
-        [ago(now, DAY_MS), MARKER]),
-      // What api/t.js discarded in the last 7 Jakarta days, by reason (api/_rejects.js).
-      // TOLERANT ON PURPOSE: the table comes from a migration that may not have run
-      // yet, and an unreadable counter must never be reported as an unreadable RAIL
-      // (that is the fail-loud email). null = could not read; {} = read, nothing dropped.
-      one(ev,
-        `select reason, sum(n) from telemetry_rejects where day >= ? group by reason`,
-        [jakartaDay(new Date(now.getTime() - 7 * DAY_MS))])
-        .then((rr) => Object.fromEntries(rr.map(([reason, n]) => [reason, Number(n)])), () => null),
-      one(fb,
-        `select ts, rating, note from feedback where note is not null and ts > ? order by ts desc`,
-        [ago(now, DAY_MS)]),
-      one(fb,
-        `select count(*), coalesce(sum(rating = 'down'),0) from feedback where ts > ?`,
-        [ago(now, 7 * DAY_MS)]),
-      // THE FEATURE VOTE'S IDEAS live in their OWN table, `feature_requests`
-      // (scripts/turso-feedback-migration.sql), so A4 and A5 never see them: no
-      // email per idea, no idea inside the thumbs ratio. Counted as a number in the
-      // row, never emailed. ⚠️ A SEPARATE, FORGIVING READ: until the migration is
-      // applied the table does not exist, and that must read as "not counted" (null),
-      // never as an unreadable rail, which would email him a false alarm every morning.
-      one(fb, `select count(*) from feature_requests where ts > ?`, [ago(now, DAY_MS)])
-        .then(([[n]]) => Number(n), () => null),
-    ]);
-
+  // Reads run one after another: a parallel burst is a load shape nobody could
+  // test against Turso, and one failing read must not leave five scans running
+  // while the alarm email goes out. They share the 45 s budget in `one`.
+  //
+  // `+event` / `+ts`: the unary plus keeps SQLite off events_event_idx, which
+  // would walk that event's WHOLE history (ganti_tap alone is thousands a day)
+  // instead of the 2- or 7-day window; measured with EXPLAIN QUERY PLAN on the
+  // replica 2026-12-10. Unlike `indexed by`, a missing index cannot make it error.
+  //
+  // One scan over the 28 days gives sessions per day AND yesterday's visitors:
+  // the CASE keeps the distinct visitor set to one day, not 29.
+  const days = await one(ev,
+    `select substr(datetime(ts, '+7 hours'), 1, 10) as d, count(distinct session_id),
+            count(distinct case when ts >= ? then visitor_id end)
+     from events where ts >= ? and ts < ? and session_id <> ? group by d`,
+    [yday0, since29, today0, MARKER]);
   const floor = floorFromDays(new Map(days.map(([d, n]) => [d, Number(n)])), now);
-  const visitorsYesterday = Number(visitors[0]?.[0] ?? 0);
+  const visitorsYesterday = Number(days.find(([d]) => d === floor.day)?.[2] ?? 0);
+
+  const [[a1]] = await one(ev,
+    `select count(*) from events where +event in ('ganti_tap','ganti_commit') and ts > ?`,
+    [ago(now, 2 * DAY_MS)]);
+  const [[a2n, a2low]] = await one(ev,
+    `select count(*), coalesce(sum(json_extract(props,'$.weight_ratio') in ('lower','much-lower')),0)
+     from events where +event = 'visual_oracle' and ts > ?`, [ago(now, 7 * DAY_MS)]);
+  const [[a3n, a3twin]] = await one(ev,
+    `select count(*), coalesce(sum(json_extract(props,'$.path') = 'twin'),0)
+     from events where +event = 'insert' and ts > ?`, [ago(now, 7 * DAY_MS)]);
+  const [[a6]] = await one(ev,
+    `with s as (
+       select session_id,
+              sum(event = 'failure' and not (json_extract(props,'$.stage') = 'import'
+                  and json_extract(props,'$.reason') in ('encrypted','corrupt'))) as hard_fails,
+              sum(event = 'export') as exports,
+              sum(event in ('ganti_commit','tool_use')) as work
+       from events where ts > ? and session_id <> ? group by session_id)
+     select count(*) from s where hard_fails > 0 and exports = 0 and work > 0`,
+    [ago(now, DAY_MS), MARKER]);
+
+  // What api/t.js discarded in the last 7 Jakarta days, by reason (api/_rejects.js).
+  // TOLERANT ON PURPOSE: the table comes from a migration that may not have run
+  // yet, and an unreadable counter must never be reported as an unreadable RAIL
+  // (that is the fail-loud email). null = could not read; {} = read, nothing dropped.
+  let rejects = null;
+  try {
+    const rr = await one(ev,
+      `select reason, sum(n) from telemetry_rejects where day >= ? group by reason`,
+      [jakartaDay(new Date(now.getTime() - 7 * DAY_MS))]);
+    rejects = Object.fromEntries(rr.map(([reason, n]) => [reason, Number(n)]));
+  } catch { rejects = null; }
+
+  const fb = feedback();
+  const notes = await one(fb,
+    `select ts, rating, note from feedback where note is not null and ts > ? order by ts desc`,
+    [ago(now, DAY_MS)]);
+  const [[a5total, a5down]] = await one(fb,
+    `select count(*), coalesce(sum(rating = 'down'),0) from feedback where ts > ?`,
+    [ago(now, 7 * DAY_MS)]);
+  // THE FEATURE VOTE'S IDEAS live in their OWN table, `feature_requests`
+  // (scripts/turso-feedback-migration.sql), so A4 and A5 above never see them: no
+  // email per idea, no idea inside the thumbs ratio. Counted here, as a number in
+  // the row, never emailed. ⚠️ A SEPARATE, FORGIVING READ: until the migration is
+  // applied the table does not exist, and that must read as "not counted" (null),
+  // never as an unreadable rail, which would email him a false alarm every morning.
+  let featureRequests = null;
+  try {
+    const [[n]] = await one(fb, `select count(*) from feature_requests where ts > ?`, [ago(now, DAY_MS)]);
+    featureRequests = Number(n);
+  } catch { /* table not there yet */ }
 
   return {
     floor,

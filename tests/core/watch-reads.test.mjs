@@ -43,8 +43,7 @@ test('measure: reads the same numbers from the new shapes', async () => {
   process.env.TURSO_FEEDBACK_URL = 'x'; process.env.TURSO_FEEDBACK_TOKEN = 'y';
   const now = new Date('2026-12-10T03:00:00Z');
   const one = async (_db, sql) => {
-    if (sql.includes('group by d')) return [['2026-12-09', '120']];
-    if (sql.includes('count(distinct visitor_id)')) return [['90']];
+    if (sql.includes('group by d')) return [['2026-12-09', '120', '90']];
     if (sql.includes('telemetry_rejects')) throw new Error('no table');
     if (sql.includes('feature_requests')) throw new Error('no table');
     if (sql.includes('from feedback where note')) return [];
@@ -56,4 +55,12 @@ test('measure: reads the same numbers from the new shapes', async () => {
   assert.equal(m.rejects, null);
   assert.equal(m.feature_requests, null);
   assert.equal(m.a4, 0);
+});
+
+test('measure: the 2- and 7-day reads cannot walk the whole event index', async () => {
+  const sqls = [];
+  await measure(new Date('2026-12-10T03:00:00Z'), async (_db, sql) => { sqls.push(sql); return [['0', '0']]; });
+  const byEvent = sqls.filter((q) => /where \+?event\s/.test(q));
+  assert.equal(byEvent.length, 3, 'vacuity guard: A1, A2 and A3 reads ran');
+  for (const q of byEvent) assert.match(q, /\+event/, 'unary plus keeps the planner on events_ts_idx');
 });
