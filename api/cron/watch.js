@@ -34,34 +34,65 @@ const feedback = () => ({ url: process.env.TURSO_FEEDBACK_URL, token: process.en
 // string (STATE: '…30.290Z' < '…30Z' in SQLite, so never bound without ms).
 const ago = (now, ms) => new Date(now.getTime() - ms).toISOString();
 
-async function one(db, sql, args) {
-  const r = await tursoQuery({ ...db, sql, args: args.map(arg) });
-  if (!r.ok) throw new Error(`read ${r.reason}`);
-  return r.rows;
+// TIME BUDGET (2026-12-10). The function has maxDuration 60 s (vercel.json). The
+// reads get 45 s from the start, so the fail-loud email (8 s) and the
+// routine_runs row still fit after a read that never came back. `events` is
+// 1.9M rows: the 28-day baseline alone takes ~8 s on a good morning, and on
+// Dec 2, 3, 9 and 10 one read crossed the old fixed 20 s and mailed "nggak kebaca".
+export const READS_BUDGET_MS = 45000;
+const READ_MS = 25000;        // one attempt's ceiling
+const RETRY_MIN_MS = 5000;    // no retry unless this much budget is left
+const retriable = (reason) => reason === 'timeout' || reason === 'network' || /^http_5\d\d$/.test(reason);
+
+export function reader(deadlineAt, query = tursoQuery) {
+  return async function one(db, sql, args) {
+    let reason = 'no_budget';
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const left = deadlineAt - Date.now();
+      if (left < (attempt ? RETRY_MIN_MS : 1000)) break;
+      const r = await query({ ...db, sql, args: args.map(arg), timeoutMs: Math.min(READ_MS, left) });
+      if (r.ok) return r.rows;
+      reason = r.reason;
+      if (!retriable(reason)) break;
+    }
+    throw new Error(`read ${reason}`);
+  };
 }
 
-export async function measure(now = new Date()) {
+export async function measure(now = new Date(), one = reader(Date.now() + READS_BUDGET_MS)) {
   const ev = events();
   const since29 = jakartaMidnight(new Date(now.getTime() - (BASELINE_DAYS + 1) * DAY_MS));
   const today0 = jakartaMidnight(now);
+  const yday0 = jakartaMidnight(new Date(now.getTime() - DAY_MS));
 
+  // Reads run one after another: a parallel burst is a load shape nobody could
+  // test against Turso, and one failing read must not leave five scans running
+  // while the alarm email goes out. They share the 45 s budget in `one`.
+  //
+  // `+event` / `+ts`: the unary plus keeps SQLite off events_event_idx, which
+  // would walk that event's WHOLE history (ganti_tap alone is thousands a day)
+  // instead of the 2- or 7-day window; measured with EXPLAIN QUERY PLAN on the
+  // replica 2026-12-10. Unlike `indexed by`, a missing index cannot make it error.
+  //
+  // One scan over the 28 days gives sessions per day AND yesterday's visitors:
+  // the CASE keeps the distinct visitor set to one day, not 29.
   const days = await one(ev,
     `select substr(datetime(ts, '+7 hours'), 1, 10) as d, count(distinct session_id),
-            count(distinct visitor_id)
+            count(distinct case when ts >= ? then visitor_id end)
      from events where ts >= ? and ts < ? and session_id <> ? group by d`,
-    [since29, today0, MARKER]);
+    [yday0, since29, today0, MARKER]);
   const floor = floorFromDays(new Map(days.map(([d, n]) => [d, Number(n)])), now);
   const visitorsYesterday = Number(days.find(([d]) => d === floor.day)?.[2] ?? 0);
 
   const [[a1]] = await one(ev,
-    `select count(*) from events where event in ('ganti_tap','ganti_commit') and ts > ?`,
+    `select count(*) from events where +event in ('ganti_tap','ganti_commit') and ts > ?`,
     [ago(now, 2 * DAY_MS)]);
   const [[a2n, a2low]] = await one(ev,
     `select count(*), coalesce(sum(json_extract(props,'$.weight_ratio') in ('lower','much-lower')),0)
-     from events where event = 'visual_oracle' and ts > ?`, [ago(now, 7 * DAY_MS)]);
+     from events where +event = 'visual_oracle' and ts > ?`, [ago(now, 7 * DAY_MS)]);
   const [[a3n, a3twin]] = await one(ev,
     `select count(*), coalesce(sum(json_extract(props,'$.path') = 'twin'),0)
-     from events where event = 'insert' and ts > ?`, [ago(now, 7 * DAY_MS)]);
+     from events where +event = 'insert' and ts > ?`, [ago(now, 7 * DAY_MS)]);
   const [[a6]] = await one(ev,
     `with s as (
        select session_id,
