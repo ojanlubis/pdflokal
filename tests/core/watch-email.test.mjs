@@ -51,6 +51,7 @@ function stubRail(rail = {}) {
     }
     if (r.unreadable) return { ok: false, status: 503, json: async () => ({}) };
     if (/group by d/.test(sql)) return ok(days);
+    if (/count\(distinct visitor_id\)/.test(sql)) return ok([[int(r.sessions)]]);
     if (/ganti_tap/.test(sql)) return ok([[int(r.a1)]]);
     if (/visual_oracle/.test(sql)) return ok([r.a2.map(int)]);
     if (/event = 'insert'/.test(sql)) return ok([r.a3.map(int)]);
