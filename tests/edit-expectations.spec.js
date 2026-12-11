@@ -117,12 +117,12 @@ test.describe('arming Edit on a locked or signed document', () => {
     await expect(toast(page)).toHaveText('Edit teks asli. Tap tulisan yang mau kamu ubah');
   });
 
-  test('locked: the first arm says edits cannot be downloaded, the second is normal', async ({ page }) => {
+  test('locked: the first arm says edits download as pictures, the second is normal', async ({ page }) => {
     await page.goto('/');
     await page.setInputFiles('#file-input', NASTY('terkunci-izin.pdf'));
     await expectFirstPage(page);
     await page.click('[data-tool="ganti"]');
-    await expect(toast(page)).toHaveText('PDF ini dikunci, hasil edit nggak bisa diunduh.');
+    await expect(toast(page)).toHaveText('PDF ini dikunci, jadi hasil editnya diunduh sebagai gambar per halaman.');
     await page.click('[data-tool="ganti"]');
     await page.click('[data-tool="ganti"]');
     await expect(toast(page)).toHaveText('Edit teks asli. Tap tulisan yang mau kamu ubah');
