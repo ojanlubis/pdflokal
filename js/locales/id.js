@@ -145,7 +145,7 @@ export default {
       originalSize: 'ukuran asli',
       word: 'Masih beta. Kalau hasilnya berantakan, kabarin lewat Ada masukan ya.',
     },
-    // PDF→Word (2026-12-11, open beta). DRAFT copy awaiting Ojan (EXCLUDE 2).
+    // PDF→Word (2026-12-11, open beta). Copy approved by Ojan ("Oke, deploy", 2026-12-11).
     word: {
       tooManyPages: 'Kebanyakan halaman buat perangkat ini (maks {max}). Pilih sebagian halaman dulu.',
       tooLarge: 'File-nya kebesaran buat diubah ke Word di perangkat ini. Coba pilih sebagian halaman.',

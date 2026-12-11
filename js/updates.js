@@ -33,7 +33,7 @@ export const UPDATES = [
     date: '2026-12-11',
     text: 'Baru: PDF bisa jadi Word (beta). Buka PDF-nya, tekan Unduh, pilih Word.',
     en: 'New: PDF to Word (beta). Open your PDF, tap Download, pick Word.',
-    approved: false,
+    approved: true,
   },
   {
     id: '2026-12-11-kartu-beranda',
