@@ -1543,5 +1543,53 @@
     "src": [
       "js/v2/app.js"
     ]
+  },
+  "aware.label": {
+    "text": "Bisa juga:",
+    "src": [
+      "js/v2/aware-card.js"
+    ]
+  },
+  "aware.halaman": {
+    "text": "Atur Halaman",
+    "src": [
+      "js/v2/aware-card.js"
+    ]
+  },
+  "aware.pisah": {
+    "text": "Pisah",
+    "src": [
+      "js/v2/aware-card.js"
+    ]
+  },
+  "aware.gabung": {
+    "text": "Gabung",
+    "src": [
+      "js/v2/aware-card.js"
+    ]
+  },
+  "aware.kompres": {
+    "text": "Kompres",
+    "src": [
+      "js/v2/aware-card.js"
+    ]
+  },
+  "aware.ttd": {
+    "text": "Tanda Tangan",
+    "src": [
+      "js/v2/aware-card.js"
+    ]
+  },
+  "aware.gambar": {
+    "text": "Jadi Gambar",
+    "src": [
+      "js/v2/aware-card.js"
+    ]
+  },
+  "aware.close": {
+    "text": "Tutup",
+    "src": [
+      "js/v2/aware-card.js"
+    ]
   }
 }

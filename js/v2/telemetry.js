@@ -256,9 +256,23 @@ export function tel(event, props = {}) {
     }
     queue.push({ event, props: clean, t: Date.now() });
     if (queue.length >= FLUSH_AT) flush();
+    for (const fn of listeners) {
+      try { fn(event, clean); } catch { /* a listener may never break the rail */ }
+    }
   } catch {
     // Telemetry can NEVER throw into app code (spec §2).
   }
+}
+
+// Read-only taps on the validated stream (2026-12-11, js/v2/aware-card.js: which
+// tools this browser has used, and the first download). Modules send through
+// THIS tel() directly (download-sheet.js, signature-modal.js), not only through
+// app.js's wrapper, so a tap here is the one place that sees every event.
+// A listener sees the cleaned props, after validation, and can never throw out.
+const listeners = new Set();
+export function onTel(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
 }
 
 // ---- human feedback (BETA loop — founder ruling 2026-07-22) --------------------
