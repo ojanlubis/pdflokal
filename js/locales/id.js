@@ -88,7 +88,7 @@ export default {
     openFailed: 'Gagal membuka file',
     skipped: '{count} file dilewati, kosong atau rusak',
     mergeBlocked: 'PDF yang terbuka ini nggak bisa digabung dengan file lain',
-    merged: 'Dijepit jadi satu, sekarang {count} halaman',
+    merged: 'Digabung jadi satu, sekarang {count} halaman', // TODO(copy): draft 2026-12-11, was "Dijepit"
     addMoreFiles: 'Tambah file lainnya lewat menu File di kiri atas',
   },
 
@@ -126,7 +126,7 @@ export default {
       original: 'Asli',
       medium: 'Sedang',
       small: 'Kecil',
-      compress: 'Compress',
+      compress: 'Kompres', // was 'Compress'; Kompres everywhere else (UI/UX pass 2026-12-11, draft)
       smaller: 'file lebih kecil',
       calculating: 'menghitung…',
       optimal: 'file sudah optimal',
@@ -352,7 +352,7 @@ export default {
     selected: '{count} dipilih',
     // The [+] tile at the end of the grid (merge more files from the sheet).
     add: 'Tambah PDF',
-    deleted: '{count} halaman dihapus. Salah? Tinggal Undo',
+    deleted: '{count} halaman dihapus. Salah? Tinggal Urungkan', // the button is "Urungkan" (UI/UX pass 2026-12-11)
   },
 
   // "Samakan lebar" (js/v2/even-widths.js, page-manager.js), the seat's copy
