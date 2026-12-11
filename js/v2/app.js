@@ -1491,11 +1491,32 @@ function ocrReplace(pageId, line) {
   openTextEditor({ pageId, x: line.x, y: line.y, anno: null, draft });
   setTool('select'); // disarm now, not at commit — same founder ruling as smartReplace
   hideToast();
+  // The editor opens and takes focus inside the tap, or a phone raises no
+  // keyboard. But it opens in Helvetica on a white cover, and the matched
+  // lettering and paper land a few hundred ms later: shown at once, the words
+  // visibly swap font, size and place after they appear (Ojan, 2026-12-11:
+  // the user should see exactly what will be rendered). So the cover and the
+  // editor stay invisible until the match is in, the deadline passes, or the
+  // user types. The cover's element is stable meanwhile: syncPage defers
+  // while an editor is open on its page.
+  const held = [draft.editorEl, stage.querySelector(`[data-anno-id="${cover.id}"]`)].filter(Boolean);
+  for (const el of held) el.style.opacity = '0';
+  let timer = null;
+  const reveal = () => {
+    clearTimeout(timer);
+    for (const el of held) el.style.opacity = '';
+  };
+  timer = setTimeout(reveal, SCAN_LOOK_DEADLINE_MS);
+  draft.revealAppearance = reveal;
   // Paper and ink sampled off the raster. This matters MORE on a scan than on
   // a born-digital page: paper in a photograph is never #fff, and a pure-white
   // cover on a grey-white scan is a visible patch.
-  matchScanAppearance(cover, draft, pageId, line);
+  matchScanAppearance(cover, draft, pageId, line).finally(reveal);
 }
+
+// scanAppearance gives up on lettering at 1.2 s; past this the editor shows
+// with whatever look it has, rather than leave a tap with nothing visible.
+const SCAN_LOOK_DEADLINE_MS = 1500;
 
 async function matchScanAppearance(cover, draft, pageId, line) {
   const originalDoc = doc;
@@ -2181,8 +2202,9 @@ function openTextEditor({ pageId, x, y, anno, draft }) {
   // Font estimation may finish after the editor opens. Once someone types,
   // their text must not change size/position underneath their caret.
   if (draft?.ocrCoverId) {
-    ed.addEventListener('input', () => { draft.appearanceLocked = true; });
-    ed.addEventListener('compositionstart', () => { draft.appearanceLocked = true; });
+    const lock = () => { draft.appearanceLocked = true; draft.revealAppearance?.(); };
+    ed.addEventListener('input', lock);
+    ed.addEventListener('compositionstart', lock);
   }
   syncFormatBar();
 
