@@ -97,7 +97,7 @@
     ]
   },
   "toast.armEditLocked": {
-    "text": "PDF ini dikunci, hasil edit nggak bisa diunduh.",
+    "text": "PDF ini dikunci, jadi hasil editnya diunduh sebagai gambar per halaman.",
     "src": [
       "js/v2/app.js"
     ]
@@ -200,7 +200,7 @@
     ]
   },
   "toast.lockedReadOnly": {
-    "text": "PDF ini terkunci, bisa dibaca, tapi nggak bisa disimpan ulang",
+    "text": "PDF ini terkunci, bisa dibaca dan diedit, tapi hasil editnya jadi gambar per halaman",
     "src": [
       "js/v2/app.js"
     ]
@@ -1632,6 +1632,12 @@
     "text": "Tutup",
     "src": [
       "js/v2/aware-card.js"
+    ]
+  },
+  "sheet.lockedNote": {
+    "text": "PDF ini terkunci, jadi halamannya disimpan sebagai gambar. Teksnya nggak bisa diblok atau dicari.",
+    "src": [
+      "js/v2/download-sheet.js"
     ]
   }
 }

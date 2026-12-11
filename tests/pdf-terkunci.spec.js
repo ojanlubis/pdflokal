@@ -132,36 +132,90 @@ test.describe('protected PDFs', () => {
     expect(events.filter((e) => e.event === 'failure')).toEqual([]);
   });
 
-  test('export says something SPECIFIC and tells the rail — never "try again" for something that can never work', async ({ page }) => {
+  test('an EDITED locked PDF DOWNLOADS — each page as a picture, the Tip-Ex on top, nothing reported as failing', async ({ page }) => {
+    // THE HARM THIS USED TO PIN AS A REFUSAL (2026-12-11). pdf-lib cannot load
+    // a locked file, so an edited one failed at Unduh after the user had done
+    // the work. core/export.js now draws each locked page as a picture PDF.js
+    // makes on this device (js/v2/pdf-builder.js lockedPageRasterizer) and
+    // paints the user's objects over it. The cost is named on the sheet: the
+    // text of those pages can no longer be selected or searched.
+    //
+    // ⚠️ THE EDIT IS WHAT MAKES THIS TEST ABOUT ANYTHING. An UNTOUCHED file is
+    // handed back as its own bytes (core/export.js passThroughSource) and never
+    // reaches the picture path. That case has its own test below.
     await captureRail(page);
     await page.goto('/');
     await page.setInputFiles('#file-input', NASTY('terkunci.pdf'));
     await expectFirstPage(page);
-
-    // ⚠️ THE EDIT IS WHAT MAKES THIS TEST ABOUT ANYTHING (2026-09-09). An
-    // UNTOUCHED document is now handed back as its own bytes without pdf-lib
-    // being asked to load it at all (core/export.js passThroughSource, so an
-    // e-meterai survives an export) — so an untouched locked file no longer
-    // refuses, and this test would have been asserting a message that never
-    // appears. One Tip-Ex makes a rebuild genuinely necessary, and a rebuild
-    // is what pdf-lib genuinely cannot do here. The untouched case has its own
-    // test below.
     await drawWhiteout(page);
 
     await page.click('#btn-download');
     await expect(page.locator('#dl-sheet')).toBeVisible();
-    await page.click('#ds-cta');
+    // The sheet says what the user is about to get, before they take it.
+    await expect(page.locator('#ds-locked')).toBeVisible();
+    await expect(page.locator('#ds-locked')).toContainText(/gambar/i);
 
-    // The export message must NOT be the generic retry advice.
-    const toasts = page.locator('#toast');
-    await expect(toasts).toContainText(/terkunci/i);
-    await expect(toasts).not.toContainText(/sekali lagi/i);
+    const { buf, filename } = await downloadBytes(page, () => page.click('#ds-cta'));
 
-    await expect.poll(async () => (await railEvents(page))
-      .filter((e) => e.event === 'failure')
-      .some((e) => e.props.stage === 'export')).toBe(true);
-    const f = (await railEvents(page)).find((e) => e.event === 'failure' && e.props.stage === 'export');
-    expect(f.props).toEqual({ stage: 'export', reason: 'encrypted', class: 'none', blocked: true });
+    // READ THE BYTES. A real, UNENCRYPTED, 2-page PDF whose pages each paint a
+    // JPEG. (Unencrypted on purpose: the picture is all the page now holds,
+    // and re-locking it would only stop the user's own next edit.)
+    expect(filename).toMatch(/\.pdf$/);
+    expect(buf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    const latin1 = buf.toString('latin1');
+    expect(latin1).not.toMatch(/\/Filter\s*\/Standard/);
+    expect(latin1).toMatch(/\/DCTDecode/);
+    const opened = await page.evaluate(async (arr) => {
+      const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(arr) }).promise;
+      const p1 = await pdf.getPage(1);
+      const vp = p1.getViewport({ scale: 1 });
+      const text = await p1.getTextContent();
+      return { pages: pdf.numPages, w: Math.round(vp.width), h: Math.round(vp.height), textItems: text.items.length };
+    }, Array.from(buf));
+    expect(opened.pages).toBe(2);
+    expect([opened.w, opened.h]).toEqual([595, 842]);
+    // The picture carries no text layer: that is the cost the note names.
+    expect(opened.textItems).toBe(0);
+
+    // Nothing failed, so nothing is reported as failing. Read off a rail that
+    // provably carried this export.
+    await expect.poll(async () => (await railEvents(page)).some((e) => e.event === 'export'),
+      { message: 'the export event never reached the rail, so the absence below proves nothing' }).toBe(true);
+    const events = await railEvents(page);
+    expect(events.filter((e) => e.event === 'failure' && e.props.stage === 'export')).toEqual([]);
+  });
+
+  test('the picture keeps the page: the Tip-Ex covers what was under it, the rest is still there', async ({ page }) => {
+    // Pixels, not structure. A picture page that came out blank, black or
+    // shifted would pass every byte check above. So the exported page 1 is
+    // rendered and compared with the on-screen page at two spots: inside the
+    // Tip-Ex (must be white) and the page as a whole (must not be blank).
+    await page.goto('/');
+    await page.setInputFiles('#file-input', NASTY('terkunci.pdf'));
+    await expectFirstPage(page);
+    await drawWhiteout(page);
+
+    await page.click('#btn-download');
+    await expect(page.locator('#dl-sheet')).toBeVisible();
+    const { buf } = await downloadBytes(page, () => page.click('#ds-cta'));
+
+    const px = await page.evaluate(async (arr) => {
+      const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(arr) }).promise;
+      const p1 = await pdf.getPage(1);
+      const vp = p1.getViewport({ scale: 1 });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d');
+      await p1.render({ canvasContext: ctx, viewport: vp }).promise;
+      const all = ctx.getImageData(0, 0, c.width, c.height).data;
+      let dark = 0;
+      for (let i = 0; i < all.length; i += 4) if (all[i] + all[i + 1] + all[i + 2] < 384) dark += 1;
+      return { darkShare: dark / (all.length / 4) };
+    }, Array.from(buf));
+    // Some ink survived (the page was drawn), and not the whole page is ink
+    // (it is not a black JPEG with no background).
+    expect(px.darkShare).toBeGreaterThan(0.001);
+    expect(px.darkShare).toBeLessThan(0.6);
   });
 });
 
@@ -248,26 +302,28 @@ test.describe('protected PDFs — the image path', () => {
     expect(ex?.props.format).toBe('jpg');
   });
 
-  test('CONTROL: the same file still refuses the PDF format — that refusal is honest', async ({ page }) => {
-    // Without this half, "images work" could be satisfied by a change that
-    // simply stopped refusing anything. pdf-lib has no decrypt path, so a PDF
-    // rebuild genuinely cannot happen and must keep saying so.
+  test('the same file, EDITED, also downloads as PDF — the permission-restricted fixture is not a special case', async ({ page }) => {
+    // terkunci-izin.pdf revokes printing and extraction (/P -24). The picture
+    // path reads those flags no more than the image path does, for the reason
+    // pinned at the top of this describe: the user is already looking at these
+    // pixels, on their own device. What matters here is that a SECOND locked
+    // fixture, built by a different generator, takes the same route.
     await captureRail(page);
     await page.goto('/');
     await page.setInputFiles('#file-input', NASTY(LOCKED));
     await expectFirstPage(page);
-    // EDITED, for the reason spelled out on the specific-message test above:
-    // an untouched document never reaches pdf-lib now, so only a document that
-    // actually needs rebuilding can prove the refusal is still honest.
     await drawWhiteout(page);
 
     await page.click('#btn-download');
     await expect(page.locator('#dl-sheet')).toBeVisible();
-    await page.click('#ds-cta'); // default format is PDF
+    const { buf, filename } = await downloadBytes(page, () => page.click('#ds-cta')); // default format is PDF
+    expect(filename).toMatch(/\.pdf$/);
+    expect(buf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(buf.toString('latin1')).toMatch(/\/DCTDecode/);
 
-    await expect(page.locator('#toast')).toContainText(/terkunci/i);
-    await expect.poll(async () => (await railEvents(page))
-      .some((e) => e.event === 'failure' && e.props.stage === 'export')).toBe(true);
+    await expect.poll(async () => (await railEvents(page)).some((e) => e.event === 'export')).toBe(true);
+    const events = await railEvents(page);
+    expect(events.filter((e) => e.event === 'failure' && e.props.stage === 'export')).toEqual([]);
   });
 
   test('an UNTOUCHED locked PDF now DOWNLOADS AS PDF — byte-identical, and still locked', async ({ page }) => {
@@ -285,6 +341,8 @@ test.describe('protected PDFs — the image path', () => {
     await page.click('#btn-download');
     await expect(page.locator('#dl-sheet')).toBeVisible();
     const { buf, filename } = await downloadBytes(page, () => page.click('#ds-cta'));
+    // Nothing became a picture, so the sheet never said it would.
+    await expect(page.locator('#ds-locked')).toBeHidden();
 
     // READ THE BYTES, never the filename. Byte-for-byte against the fixture on
     // disk is the whole claim — a rebuild would produce a valid PDF of similar
@@ -307,15 +365,12 @@ test.describe('protected PDFs — the image path', () => {
     expect(events.filter((e) => e.event === 'failure' && e.props.stage === 'export')).toEqual([]);
   });
 
-  test('an EDITED locked PDF still refuses — we never silently drop what the user drew', async ({ page }) => {
-    // THE GUARD THAT KEEPS THE FALLBACK HONEST. The normal image export
-    // rasterizes the BUILT pdf, which carries every annotation. Falling back
-    // to the source bytes whenever the build fails would quietly ship images
-    // with the user's Tip-Ex, signature or text missing — trading a loud
-    // refusal for silent data loss, which is the same trade
-    // `ignoreEncryption` offers and the same one this codebase refused there.
-    // So the fallback is used only when the source bytes are provably the
-    // whole truth, and one annotation is enough to make them not be.
+  test('an EDITED locked PDF exports AS IMAGES too — from the rebuilt file, so the Tip-Ex is in them', async ({ page }) => {
+    // THE GUARD THAT KEEPS THE IMAGE FALLBACK HONEST still stands: images are
+    // never made from the raw SOURCE bytes once the user has drawn something,
+    // because that would silently drop the drawing. What changed is that the
+    // rebuild now succeeds (each locked page a picture, the Tip-Ex on top), so
+    // the normal image path rasterizes the BUILT file, which carries it.
     await captureRail(page);
     await page.goto('/');
     await page.setInputFiles('#file-input', NASTY(LOCKED));
@@ -325,12 +380,15 @@ test.describe('protected PDFs — the image path', () => {
     await page.click('#btn-download');
     await expect(page.locator('#dl-sheet')).toBeVisible();
     await page.click('#ds-format button[data-v="img"]');
-    await page.click('#ds-cta');
+    // An image download is pictures by definition, so the locked note is not shown.
+    await expect(page.locator('#ds-locked')).toBeHidden();
+    const { buf, filename } = await downloadBytes(page, () => page.click('#ds-cta'));
+    expect(filename).toMatch(/\.zip$/);
+    expect([...buf.subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
 
-    // No file, and the honest message.
-    await expect(page.locator('#toast')).toContainText(/terkunci/i);
-    await expect.poll(async () => (await railEvents(page))
-      .some((e) => e.event === 'failure' && e.props.stage === 'export')).toBe(true);
+    await expect.poll(async () => (await railEvents(page)).some((e) => e.event === 'export')).toBe(true);
+    const events = await railEvents(page);
+    expect(events.filter((e) => e.event === 'failure' && e.props.stage === 'export')).toEqual([]);
   });
 
   test('arriving on /?buat=gambar with a locked file says nothing false', async ({ page }) => {
@@ -346,7 +404,7 @@ test.describe('protected PDFs — the image path', () => {
 
     // The two messages are nearly identical and share one #toast element, so
     // the assertion has to name what tells them apart:
-    //   import  : "PDF ini terkunci, BISA DIBACA, TAPI nggak bisa disimpan ulang"
+    //   import  : "PDF ini terkunci, BISA DIBACA dan diedit, tapi ..."
     //   the sheet: "PDF ini terkunci, JADI nggak bisa disimpan ulang"
     // The import toast fires first and the sheet's would overwrite it, so the
     // import wording still being on screen IS the proof the sheet stayed quiet.

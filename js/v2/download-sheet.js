@@ -174,6 +174,19 @@ export function createDownloadSheet(deps) {
     return p;
   }
 
+  // THE LOCKED NOTE'S ELEMENT (key sheet.lockedNote), mounted lazily for the
+  // same reason as the two above. Sits after the covered note.
+  function lockedNoteEl() {
+    let p = el('#ds-locked');
+    if (p) return p;
+    p = document.createElement('p');
+    p.className = 'ds-note';
+    p.id = 'ds-locked';
+    p.hidden = true;
+    coveredNoteEl().insertAdjacentElement('afterend', p);
+    return p;
+  }
+
   const state = {
     format: 'pdf', imgfmt: 'jpg', size: 'asli', target: null, picked: null, // null = semua / no cap
     base: null,        // { bytes, size } — the real built PDF for current selection
@@ -287,9 +300,9 @@ export function createDownloadSheet(deps) {
       // callback. Collected on a local so a superseded build can never flag
       // the current one; surfaced at the CTA (doExport), the moment the user
       // actually takes the bytes, not here (the build may still be discarded).
-      const { bytes, fontFallback, covered } = await buildPdfArtifact(subset);
+      const { bytes, fontFallback, covered, lockedPages } = await buildPdfArtifact(subset);
       if (seq !== state.seq) return; // selection changed mid-build
-      state.base = { bytes, size: bytes.length, fontFallback, covered };
+      state.base = { bytes, size: bytes.length, fontFallback, covered, lockedPages };
     } catch (err) {
       console.error(err);
       // ⚠️ KEEP THE ERROR. This is where an export ACTUALLY fails — the build,
@@ -506,6 +519,16 @@ export function createDownloadSheet(deps) {
       format: state.format, size: state.size, covered: state.base?.covered,
       compressedUnchanged: !!state.compressed?.unchanged,
     });
+
+    // The locked note (key sheet.lockedNote): a locked PDF that had to be
+    // rebuilt went out as one picture per page (core/export.js
+    // addLockedPagePicture), so its text cannot be selected or searched. Known
+    // once the build has run. PDF and Word only: an image download is pictures
+    // by definition, and an untouched locked file passes through as itself
+    // (lockedPages stays 0).
+    const lockedEl = lockedNoteEl();
+    lockedEl.textContent = tr('sheet.lockedNote');
+    lockedEl.hidden = !(state.format !== 'img' && state.base?.lockedPages > 0);
 
     segSync('#ds-pages', state.picked ? 'some' : 'all');
     el('#ds-all-sub').textContent = tr('sheet.pagesAll', { count: nAll });
