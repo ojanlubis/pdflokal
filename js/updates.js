@@ -31,8 +31,8 @@ export const UPDATES = [
   {
     id: '2026-12-11-kartu-beranda',
     date: '2026-12-11',
-    text: 'Beranda sekarang langsung nunjukin 8 alat: Edit PDF, Gabung, Kompres, QR, Tanda Tangan, Foto jadi PDF, Pisah, Atur Halaman.',
-    en: 'The home page now shows 8 tools up front: Edit PDF, Merge, Compress, QR, Sign, Photo to PDF, Split, Arrange pages.',
+    text: 'Edit PDF, Pisah PDF, dan Atur Halaman sekarang langsung ada di beranda.',
+    en: 'Edit PDF, Split PDF and Arrange pages are now right on the home page.',
     approved: false,
   },
   {
