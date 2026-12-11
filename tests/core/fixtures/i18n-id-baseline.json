@@ -1543,5 +1543,47 @@
     "src": [
       "js/v2/app.js"
     ]
+  },
+  "sheet.cta.word": {
+    "text": "Unduh Word",
+    "src": [
+      "js/v2/download-sheet.js"
+    ]
+  },
+  "sheet.sub.word": {
+    "text": "Masih beta. Kalau hasilnya berantakan, kabarin lewat Ada masukan ya.",
+    "src": [
+      "js/v2/download-sheet.js"
+    ]
+  },
+  "sheet.word.tooManyPages": {
+    "text": "Kebanyakan halaman buat perangkat ini (maks {max}). Pilih sebagian halaman dulu.",
+    "src": [
+      "js/v2/download-sheet.js"
+    ]
+  },
+  "sheet.word.tooLarge": {
+    "text": "File-nya kebesaran buat diubah ke Word di perangkat ini. Coba pilih sebagian halaman.",
+    "src": [
+      "js/v2/download-sheet.js"
+    ]
+  },
+  "sheet.progress.wordStart": {
+    "text": "Menyiapkan Word…",
+    "src": [
+      "js/v2/download-sheet.js"
+    ]
+  },
+  "sheet.progress.word": {
+    "text": "Mengubah ke Word {done}/{total}…",
+    "src": [
+      "js/v2/download-sheet.js"
+    ]
+  },
+  "sheet.toast.wordDone": {
+    "text": "Udah jadi Word",
+    "src": [
+      "js/v2/download-sheet.js"
+    ]
   }
 }

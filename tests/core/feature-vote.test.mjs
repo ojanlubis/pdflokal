@@ -915,8 +915,8 @@ test('the vote is one concern in the files that matter: whole-document only, and
   assert.match(app, /^function download\(blob, filename, \{ whole = false \} = \{\}\) \{$/m,
     'download() defaults `whole` to false');
   const sheet = read('js/v2/download-sheet.js');
-  assert.equal([...sheet.matchAll(/deps\.download\(/g)].length, 3);
-  assert.equal([...sheet.matchAll(/\{ whole: !state\.picked \}/g)].length, 3, 'every download from the Unduh sheet says whether it was the whole document');
+  assert.equal([...sheet.matchAll(/deps\.download\(/g)].length, 4);
+  assert.equal([...sheet.matchAll(/\{ whole: !state\.picked \}/g)].length, 4, 'every download from the Unduh sheet says whether it was the whole document');
   assert.ok(!/download\(new Blob\(\[bytes\][^;]*whole/.test(app), 'Ekstrak (a subset) never says whole');
 });
 

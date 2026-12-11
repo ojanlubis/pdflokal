@@ -94,7 +94,7 @@ const INTENT = ['gabung', 'split', 'halaman', 'kompres', 'ttd', 'paraf', 'teks',
 //   format:      pdf, or an image export (png/jpg)
 //   size:        asli/kompres for a PDF · asli/sedang/kecil for image dimensions
 //   pages_scope: whole doc, or a picked subset (= an extract / split)
-const EXPORT_FORMAT = ['pdf', 'png', 'jpg'];
+const EXPORT_FORMAT = ['pdf', 'png', 'jpg', 'docx']; // docx: PDF→Word, 2026-12-11 (enum addition only)
 const EXPORT_SIZE = ['asli', 'kompres', 'sedang', 'kecil'];
 const PAGES_SCOPE = ['all', 'some'];
 // zoomBucket()'s five-plus-one outputs, percent of 1:1. Keep in lockstep with it.
@@ -492,6 +492,19 @@ export const SCHEMA = {
   //   pages:       how many pages were taken out (bucketed, never a count)
   //   pages_scope: 'all' when the selection was the whole document (an Ekstrak
   //                that is really a plain copy), else 'some'
+  // PDF→WORD, ONE PER CONVERSION THE UNDUH SHEET STARTS (2026-12-11, open beta).
+  // Its own event because a conversion can end four ways and only one of them is
+  // an `export`: 'limit' is the device policy refusing the file before any work
+  // (docx/policy.js; not our failure, and not a `failure` event), 'cancel' is the
+  // person closing the sheet mid-run, 'fail' also sends failure + failure_cause.
+  //   mode: the worker or the main-thread fallback (docx/client.js); a fallback
+  //         rate going up is the first sign a browser cannot start the worker.
+  docx_convert: {
+    result: ['ok', 'limit', 'fail', 'cancel'],
+    mode: ['worker', 'main', 'none'],
+    pages: PAGES_BUCKET,
+    duration: 'duration',
+  },
   extract_export: {
     duration: 'duration',
     pages: PAGES_BUCKET,

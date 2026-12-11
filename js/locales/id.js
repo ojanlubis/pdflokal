@@ -115,6 +115,8 @@ export default {
       search: 'Mencari ukuran yang pas… (percobaan {pass})',
       images: 'Menyiapkan gambar {done}/{total}…',
       zip: 'Membungkus jadi ZIP…',
+      wordStart: 'Menyiapkan Word…',
+      word: 'Mengubah ke Word {done}/{total}…',
     },
     // The Ukuran row: a label and a small line under it
     size: {
@@ -133,6 +135,7 @@ export default {
       pages: '({count} hal.)',
       imageOne: 'Unduh 1 Gambar',
       imageZip: 'Unduh {count} Gambar · ZIP',
+      word: 'Unduh Word',
     },
     sub: {
       missed: 'paling kecil yang bisa: {size}, belum masuk {cap}. Coba buang halaman yang nggak perlu.',
@@ -140,9 +143,16 @@ export default {
       saved: 'hemat {pct}% dari {size}',
       alreadySmallest: 'udah paling kecil, nggak bisa dikompres lagi tanpa merusak',
       originalSize: 'ukuran asli',
+      word: 'Masih beta. Kalau hasilnya berantakan, kabarin lewat Ada masukan ya.',
+    },
+    // PDF→Word (2026-12-11, open beta). DRAFT copy awaiting Ojan (EXCLUDE 2).
+    word: {
+      tooManyPages: 'Kebanyakan halaman buat perangkat ini (maks {max}). Pilih sebagian halaman dulu.',
+      tooLarge: 'File-nya kebesaran buat diubah ke Word di perangkat ini. Coba pilih sebagian halaman.',
     },
     toast: {
       zipDone: 'Selesai! {count} gambar dibungkus jadi satu ZIP',
+      wordDone: 'Udah jadi Word',
       // Where the downloaded file went (founder-approved 2026-11-03). iOS saves
       // an <a download> into the Files app, everywhere else into Downloads.
       savedTo: 'File-nya ada di folder Download.',

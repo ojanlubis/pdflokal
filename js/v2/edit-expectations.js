@@ -69,7 +69,10 @@ export function lineOutgrew(editorWidth, originalWidth) {
 // rasterises every page, so the text is gone there, unless it handed the file
 // back unchanged ("sudah optimal").
 export function coveredNoteShows({ format, size, covered, compressedUnchanged = false }) {
-  if (format !== 'pdf' || !(covered > 0)) return false;
+  if (!(covered > 0)) return false;
+  // Word keeps the covered words as editable text (2026-12-11): the note is truer there than on a PDF.
+  if (format === 'word') return true;
+  if (format !== 'pdf') return false;
   if (size === 'kompres') return !!compressedUnchanged;
   return true;
 }

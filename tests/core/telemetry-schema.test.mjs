@@ -86,6 +86,7 @@ const VALID_PROPS = {
   failure_cause: { stage: 'export', name: 'TypeError', hint: 'undefined-prop' },
   // 2026-10-02, the three gaps (split/Ekstrak, the sheet's close, the +/- buttons).
   extract_export: { duration: 450, pages: '2-5', pages_scope: 'some' },
+  docx_convert: { result: 'ok', mode: 'worker', pages: '6-20', duration: 3200 },
   export_sheet_close: { how: 'x', built: false, waited_ms: 1200 },
   zoom_tap: { dir: 'out', level: '200-249', device: 'desktop' },
   merge_blocked: { reason: 'open_unrebuildable', pages: '2-5' },
@@ -304,7 +305,7 @@ test("tool_use accepts hapus/original_delete and original_miss; ganti_commit acc
 });
 
 test('export choices: format/size/pages_scope validate and are required', () => {
-  for (const format of ['pdf', 'png', 'jpg']) {
+  for (const format of ['pdf', 'png', 'jpg', 'docx']) {
     assert.equal(validateEvent('export', { ...VALID_PROPS.export, format }).ok, true);
   }
   for (const size of ['asli', 'kompres', 'sedang', 'kecil']) {
@@ -313,7 +314,7 @@ test('export choices: format/size/pages_scope validate and are required', () => 
   for (const pages_scope of ['all', 'some']) {
     assert.equal(validateEvent('export', { ...VALID_PROPS.export, pages_scope }).ok, true);
   }
-  assert.equal(validateEvent('export', { ...VALID_PROPS.export, format: 'docx' }).ok, false);
+  assert.equal(validateEvent('export', { ...VALID_PROPS.export, format: 'doc' }).ok, false);
   assert.equal(validateEvent('export', { ...VALID_PROPS.export, size: 'raksasa' }).ok, false);
   assert.equal(validateEvent('export', { ...VALID_PROPS.export, pages_scope: 'most' }).ok, false);
   // required: dropping any one fails the whole event
