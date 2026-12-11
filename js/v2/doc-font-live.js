@@ -166,7 +166,11 @@ export function createDocFontLive({ getDoc, getDryRunDoc, tel, toast }) {
       // when rung 1 is genuinely uninformative (an 'CIDFont+F1'-shaped wrapper
       // name with no corroborating Flags/FontWeight) — never guessing "regular"
       // just because the WRAPPER stayed silent.
-      if (fp.ok && !mixedFonts && (fp.bold || fp.italic)) {
+      // A face the user picked while this read ran (draft.detached, set by the
+      // format bar via core/operations.js freesEdit) is theirs: the read below
+      // must not write its own family or weight over it. CI caught it on
+      // 2026-11-27 (#201): a slow read turned a picked Montserrat back to Arimo.
+      if (fp.ok && !mixedFonts && !draft.detached && (fp.bold || fp.italic)) {
         draft.bold = draft.bold || fp.bold;
         draft.italic = draft.italic || fp.italic;
         // Live-restyle the open draft the same way docFontFamily does below —
@@ -210,7 +214,7 @@ export function createDocFontLive({ getDoc, getDryRunDoc, tel, toast }) {
         // silent name-only carve-out (founder ruling 2026-07-20), a measured
         // bucket is still an honest substitute worth the commit toast.
         const clone = cloneFamilyFor(fp.baseFont) || FAMILY_BUCKET_TO_CLONE[fp.family] || null;
-        if (clone) {
+        if (clone && !draft.detached) {
           draft.fontFamily = clone;
           if (draft.editorEl && draft.editorEl.isConnected) applyTextFont(draft.editorEl, draft);
         }

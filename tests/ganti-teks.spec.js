@@ -25,6 +25,38 @@ async function openDoc(page, fixture) {
   await expectFirstPage(page);
 }
 
+// page.route cannot see what the service worker serves: blocked here so the
+// hold below engages (same reason as saved-docs.spec.js).
+test.describe('ganti teks — a face picked before the line\'s font read lands', () => {
+  test.use({ serviceWorkers: 'block' });
+    // The pick lands BEFORE the line's own font read finishes (CI's order,
+    // 2026-11-27: the read then wrote Arimo over Montserrat): fontkit is held
+    // until after the pick, so the slow order runs on every machine.
+    test('Edit does what Teks does: the whole bar over the draft, a picked face frees the edit', async ({ page }) => {
+      let release;
+      const held = new Promise((r) => { release = r; });
+      let hits = 0;
+      await page.route('**/js/vendor/fontkit.umd.min.js', async (route) => { hits += 1; await held; await route.continue(); });
+      await openDoc(page, FX('sample-2pages.pdf'));
+      await armGanti(page);
+      await tapLine(page, { str: 'Test Page 1' });
+      await expect(page.locator('#format-bar')).toHaveClass(/show/);
+      await expect(page.locator('#format-bar .fb-font')).toBeVisible();
+      await page.locator('#format-bar .fb-font').selectOption('Montserrat');
+      expect(hits, 'the hold must engage, or this test proves nothing').toBeGreaterThan(0);
+      release();
+      await expect(page.locator('.v2-text-edit')).toHaveAttribute('data-style-prepared', '1');
+      await expect(page.locator('.v2-text-edit')).toHaveCSS('font-family', /Montserrat/);
+      await page.locator('.v2-text-edit').click();
+      await page.keyboard.press('Enter');
+      const edit = await page.evaluate(() => window.v2.getDoc().pages[0].annotations.find((a) => a.type === 'text'));
+      expect(edit, 'a face change with the words untouched is a change, not the no-op').toBeTruthy();
+      expect(edit).toMatchObject({ fontFamily: 'Montserrat', detached: true });
+      expect(edit.replaceCoverId, 'still the original line\'s edit: its cover keeps the cut').toBeTruthy();
+    });
+
+});
+
 test.describe('ganti teks — happy path (tame fixture)', () => {
   test('tap → prefilled selected editor, type replaces, ONE undo reverts all', async ({ page }) => {
     await openDoc(page, FX('sample-2pages.pdf'));
@@ -65,22 +97,6 @@ test.describe('ganti teks — happy path (tame fixture)', () => {
   // Edit does everything Teks does. The whole bar shows over the draft; a face
   // the user picks FREES the edit (core/operations.js freesEdit): it is drawn
   // as Teks in that face, and the original's words stay cut.
-  test('Edit does what Teks does: the whole bar over the draft, a picked face frees the edit', async ({ page }) => {
-    await openDoc(page, FX('sample-2pages.pdf'));
-    await armGanti(page);
-    await tapLine(page, { str: 'Test Page 1' });
-    await expect(page.locator('#format-bar')).toHaveClass(/show/);
-    await expect(page.locator('#format-bar .fb-font')).toBeVisible();
-    await page.locator('#format-bar .fb-font').selectOption('Montserrat');
-    await expect(page.locator('.v2-text-edit')).toHaveCSS('font-family', /Montserrat/);
-    await page.locator('.v2-text-edit').click();
-    await page.keyboard.press('Enter');
-    const edit = await page.evaluate(() => window.v2.getDoc().pages[0].annotations.find((a) => a.type === 'text'));
-    expect(edit, 'a face change with the words untouched is a change, not the no-op').toBeTruthy();
-    expect(edit).toMatchObject({ fontFamily: 'Montserrat', detached: true });
-    expect(edit.replaceCoverId, 'still the original line\'s edit: its cover keeps the cut').toBeTruthy();
-  });
-
   // Real focus, not dispatched events: a click into the size field or the
   // font list BLURS the Edit's editor, and that blur must hold the draft open
   // (format-bar.js blurCommitsDraft), or the Edit closes and the pick lands on
