@@ -83,11 +83,12 @@ async function armRecorder(page, envelopes) {
   await page.route('**/alat-gambar*', async (route) => {
     const res = await route.fetch();
     let body = await res.text();
+    // Source or minified (dist/, scripts/build-dist.mjs): same gate, two spellings.
     body = body.replace(
-      "enabled: location.hostname === 'pdflokal.id' || location.hostname === 'www.pdflokal.id',",
+      /enabled:\s*location\.hostname\s*===\s*['"]pdflokal\.id['"]\s*\|\|\s*location\.hostname\s*===\s*['"]www\.pdflokal\.id['"],/,
       'enabled: true,',
     );
-    body = body.replace('replaysSessionSampleRate: 0.10,', 'replaysSessionSampleRate: 1.0,');
+    body = body.replace(/replaysSessionSampleRate:\s*(?:0\.10|\.1),/, 'replaysSessionSampleRate: 1.0,');
     expect(body, 'the hostname gate in alat-gambar.html moved; this test is measuring nothing').toContain('enabled: true,');
     expect(body, 'the replay sample rate line in alat-gambar.html moved; 9 runs in 10 would record nothing').toContain('replaysSessionSampleRate: 1.0,');
     await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body });

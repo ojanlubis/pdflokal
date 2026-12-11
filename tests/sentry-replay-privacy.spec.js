@@ -71,11 +71,12 @@ test('sentry replay sends no filename, no typed text and no document pixels', as
   await page.route('**/js/sentry-init.js', async (route) => {
     const res = await route.fetch();
     let body = await res.text();
+    // Source or minified (dist/, scripts/build-dist.mjs): same gate, two spellings.
     body = body.replace(
-      "enabled: location.hostname === 'pdflokal.id' || location.hostname === 'www.pdflokal.id',",
+      /enabled:\s*location\.hostname\s*===\s*['"]pdflokal\.id['"]\s*\|\|\s*location\.hostname\s*===\s*['"]www\.pdflokal\.id['"],/,
       'enabled: true,',
     );
-    body = body.replace('replaysSessionSampleRate: 0.10,', 'replaysSessionSampleRate: 1.0,');
+    body = body.replace(/replaysSessionSampleRate:\s*(?:0\.10|\.1),/, 'replaysSessionSampleRate: 1.0,');
     expect(body, 'the hostname gate in sentry-init.js moved; this test is measuring nothing').toContain('enabled: true,');
     expect(body, 'the replay sample rate line in sentry-init.js moved; 9 runs in 10 would record nothing').toContain('replaysSessionSampleRate: 1.0,');
     await route.fulfill({ status: 200, contentType: 'text/javascript', body });

@@ -16,7 +16,7 @@ npx serve .
 **Read `CLAUDE.md` first.** It's the authoritative technical reference — architecture, conventions, helpers, gotchas, everything. This file (`CONTRIBUTING.md`) covers process; `CLAUDE.md` covers code.
 
 Key points for AI contributors:
-- **Vanilla JS, native ES modules, no build step, no frameworks**
+- **Vanilla JS, native ES modules, no build step to develop, no frameworks** (the deploy minifies into `dist/`, `scripts/build-dist.mjs`)
 - **All UI text in Indonesian** (informal "kamu" tone)
 - **100% client-side** — files never leave the user's device
 - Test with `npx serve` + Ctrl+Shift+R (aggressive caching)

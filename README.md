@@ -74,7 +74,7 @@ npx serve .
 ```
 
 ### Tech Stack
-- **Vanilla JS** — Native ES modules, no build step, no framework
+- **Vanilla JS** — Native ES modules, no build step to develop (the deploy minifies), no framework
 - **Zero CDN** — every library below is self-hosted; the app runs fully offline
 - **[pdf-lib](https://pdf-lib.js.org/)** — PDF manipulation (self-hosted)
 - **[PDF.js](https://mozilla.github.io/pdf.js/)** — PDF rendering with Web Worker (self-hosted)

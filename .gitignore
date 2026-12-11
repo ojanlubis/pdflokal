@@ -67,3 +67,4 @@ review-shots/
 # code that must NEVER be committed — the spec fetches the CDN for real on
 # purpose, because a stubbed recorder proves nothing about the recorder.
 tests/.cache/
+dist

@@ -42,3 +42,4 @@ jobs:
       - run: npm run test:core
         env:
           OOXML_XSD_DIR: /home/runner/ooxml-xsd-v1
+      - run: npm run build:dist

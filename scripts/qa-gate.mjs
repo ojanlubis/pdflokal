@@ -2,7 +2,7 @@
 /*
  * PDFLokal — scripts/qa-gate.mjs  (THE GATE)
  * ============================================================================
- * The machine QA gate: lint -> seo:check -> core -> Playwright, run as ONE owned
+ * The machine QA gate: lint -> seo:check -> core -> dist -> Playwright (on dist/), run as ONE owned
  * sequence, on a tree proven not to move underneath it. The stage list MIRRORS
  * CI: anything CI runs that this does not means the gate can be green while CI
  * is red, which destroys the only claim it makes.
@@ -108,7 +108,7 @@ const WATCHED_ROOT_FILES = (root) => [
 
 // Never fingerprint these: they are outputs of the run itself, so including
 // them would void every run on its own artifacts.
-const IGNORED = new Set(['node_modules', '.git', 'test-results', 'playwright-report', '.DS_Store']);
+const IGNORED = new Set(['node_modules', '.git', 'test-results', 'playwright-report', 'dist', '.DS_Store']);
 
 /*
  * ⚠️ THE WILD CORPUS IS EXCLUDED, AND IT IS A PERFORMANCE FIX WITH TEETH.
@@ -408,6 +408,10 @@ async function main() {
   // was left stale. Three gate runs passed over that tree.
   const seo = await stage('SEO', 'npm', ['run', 'seo:check']);
   const core = await stage('CORE', 'npm', ['run', 'test:core']);
+  // What the deploy serves (Vercel's buildCommand, scripts/build-dist.mjs):
+  // built, re-parsed, and then the ONE thing Playwright runs against, so a
+  // minifier slip is red here and never only on pdflokal.id (Ojan 2026-12-11).
+  const dist = await stage('DIST', 'npm', ['run', 'build:dist']);
   // The authoritative sweep must own the server it judges. Reusing an
   // unrelated process makes the first half of the suite depend on somebody
   // else's lifecycle: when that owner exits, every remaining page.goto()
@@ -417,7 +421,7 @@ async function main() {
   // and the gate does not set it, so one stray test.only ran a single test
   // here and printed GREEN while CI went red (test-infra audit 2026-10-10).
   const pw = await stage('PLAYWRIGHT', 'npx', ['playwright', 'test', '--forbid-only'], {
-    env: { ...process.env, PDFLOKAL_GATE_OWNS_SERVER: '1' },
+    env: { ...process.env, PDFLOKAL_GATE_OWNS_SERVER: '1', PDFLOKAL_SERVE_DIR: 'dist' },
   });
 
   const { states, last } = watcher.stop();
@@ -440,13 +444,13 @@ async function main() {
     process.exit(90);
   }
 
-  // A RED run still executed all four stages, so its duration is a valid
+  // A RED run still executed all five stages, so its duration is a valid
   // sample. Recording it is what keeps the SLOW signal alive on a machine that
   // has started going red.
   recordSample(total);
 
-  if (lint || seo || core || pw) {
-    console.error(`\nVERDICT=RED (lint=${lint} seo=${seo} core=${core} playwright=${pw}) on stable tree ${last.head}${slow}`);
+  if (lint || seo || core || dist || pw) {
+    console.error(`\nVERDICT=RED (lint=${lint} seo=${seo} core=${core} dist=${dist} playwright=${pw}) on stable tree ${last.head}${slow}`);
     process.exit(1);
   }
 

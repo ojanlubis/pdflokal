@@ -3,7 +3,16 @@
  * Chromium-only — manual Safari/Firefox spot-checks happen pre-release.
  * Spinning up `npx serve` matches local dev exactly (zero build step).
  */
+import fs from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+
+// dist/ serves only the one fixture production serves; specs fetch others
+// (fonts, PDFs) from /tests/fixtures. For a dist run, point dist/tests at the
+// repo's tests/ so those requests resolve as they do against the source.
+if (process.env.PDFLOKAL_SERVE_DIR === 'dist' && fs.existsSync('dist') && !fs.lstatSync('dist/tests', { throwIfNoEntry: false })?.isSymbolicLink()) {
+  fs.rmSync('dist/tests', { recursive: true, force: true });
+  fs.symlinkSync('../tests', 'dist/tests');
+}
 
 const PORT = 5050;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -90,7 +99,9 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: `npx serve -p ${PORT} --no-clipboard --no-port-switching .`,
+    // PDFLOKAL_SERVE_DIR=dist runs the suite against what the deploy serves
+    // (scripts/build-dist.mjs: minified, comment-free), not the source.
+    command: `npx serve -p ${PORT} --no-clipboard --no-port-switching ${process.env.PDFLOKAL_SERVE_DIR ? `--symlinks ${process.env.PDFLOKAL_SERVE_DIR}` : '.'}`,
     url: BASE_URL,
     timeout: 60_000,
     // A targeted local run may intentionally share the developer's server.
