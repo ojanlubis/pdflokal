@@ -345,6 +345,18 @@ export default {
     rowEvened: 'Page widths evened',
   },
 
+  // The "Bisa juga" strip (js/v2/aware-card.js).
+  aware: {
+    label: 'Also here:',
+    halaman: 'Arrange pages',
+    pisah: 'Split',
+    gabung: 'Merge',
+    kompres: 'Compress',
+    ttd: 'Sign',
+    gambar: 'To image',
+    close: 'Close',
+  },
+
   bugPrompt: {
     small: 'Hello, PDFLokal user',
     big: 'Please let me know about any bugs, here',

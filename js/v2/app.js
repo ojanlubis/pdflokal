@@ -49,6 +49,7 @@ import { createTextRunIndex, mapRunFont, MIN_HIT } from './text-runs.js';
 import { createGantiSteer } from './ganti-steer.js';
 import { resolveTap, draftFontSize } from '../core/text-lines.js';
 import { createEvenWidths } from './even-widths.js';
+import { createAwareCard } from './aware-card.js';
 import { createPageManager } from './page-manager.js';
 import { createPageStrips } from './page-strip.js';
 import { createSignatureModal } from './signature-modal.js';
@@ -65,7 +66,7 @@ import { t as tr } from '../lib/i18n.js';
 // 2026-09-10 split `tool_use` into intent ('arm', 'sig_modal_open') and outcome.
 // Wrapping the one function every one of them already calls means the prompt
 // inherits that taxonomy instead of keeping a second copy of it.
-import { tel as telSend } from './telemetry.js';
+import { tel as telSend, onTel } from './telemetry.js';
 import { createBugReportPrompt } from './bug-report-prompt.js';
 import { showEditFeedback, dismissEditFeedback, setFeedbackSample } from './edit-feedback.js';
 import { initFeedbackForm } from './feedback-form.js';
@@ -90,6 +91,10 @@ import { ensurePdfLib } from '../core/vendor.js';
 // in. `ganti_commit` is its own event, not a tool_use, so it is named separately.
 const COMMIT_ACTIONS = new Set(['whiteout', 'text', 'text_inline', 'signature', 'paraf', 'delete', 'original_delete', 'merge', 'image', 'image_paste']);
 const bugPrompt = createBugReportPrompt();
+// The "Bisa juga" strip (js/v2/aware-card.js), created below doDownload once the
+// tools its buttons run exist. A `let` declared up here, not a const down there:
+// a file can open during boot (a restore, a launch queue) before that line runs.
+let awareCard = null;
 
 // Every existing `tel(...)` call site keeps working untouched — this is the one
 // place that knows the prompt exists.
@@ -3538,6 +3543,8 @@ async function loadFilesInner(files, { replace = false } = {}) {
   // If the Halaman sheet triggered this add, refresh its grid in place.
   if (document.getElementById('pm-sheet').open) pageManager.render();
 
+  // Read before the hook below clears it: a visitor who declared a job gets no strip.
+  const hadIntent = firstLoad && Boolean(pendingIntent);
   // The intent hook: a landing card (or a future /gabung-pdf page via ?buat=)
   // told us what the user came to do — configure the editor for it, once.
   if (firstLoad && pendingIntent) {
@@ -3548,6 +3555,8 @@ async function loadFilesInner(files, { replace = false } = {}) {
   // A single file whose pages differ in width: ask once (ruling 2). After the
   // intent hook, so a sheet it opened is already up and the offer stands down.
   if (firstLoad && rescaled.length === 0 && failed === 0) evenWidths.offerOnOpen();
+  // The "Bisa juga" strip: offered when a file opens, once per visit (js/v2/aware-card.js).
+  if (firstLoad && failed === 0) awareCard?.offer({ pageCount: doc.pages.length, hadIntent });
 }
 
 // ---- the landing: dropzone, tool cards, intent hook -------------------------------
@@ -3999,6 +4008,25 @@ function doDownload() {
   downloadSheet.open();
 }
 on('btn-download', 'click', doDownload);
+
+// Each button of the "Bisa juga" strip runs its tool through the SAME opener its
+// own entry point uses, never a second one.
+awareCard = createAwareCard({
+  el: document.getElementById('aware-bar'),
+  tel,
+  run(key) {
+    if (key === 'ttd') applyIntent('ttd');
+    else if (key === 'gabung') pickFiles();
+    else if (key === 'kompres') downloadSheet.open({ size: 'kompres' });
+    else if (key === 'gambar') downloadSheet.open({ format: 'img' });
+    else if (key === 'pisah') { applyIntentCopy('split'); openPagesSheet(); }
+    else if (key === 'halaman') openPagesSheet();
+  },
+});
+// It learns which tools this browser has used, and sees the first download, off
+// the whole validated stream: download-sheet.js and signature-modal.js send
+// straight to telemetry.js, past this file's wrapper.
+onTel((event, props) => awareCard?.observe(event, props));
 // Ctrl/Cmd+S = the Unduh button. CAPTURE phase on purpose: the inline text editor
 // stops propagation of every keydown it sees (so typing never fires tool verbs),
 // and the main handler above stands down inside any field, so a bubbling listener

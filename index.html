@@ -977,6 +977,34 @@
       overflow-x: auto; scrollbar-width: none;
     }
     #format-bar.show { display: flex; }
+    /* ---- the "Bisa juga" strip (js/v2/aware-card.js; seat specs/spec-awareness-card.md) ----
+       The contextual-bar slot, the format bar's own idiom, so the page never jumps. z 44: the
+       text and signature bars (45) cover it while they are up; it is there again after. */
+    #aware-bar {
+      display: none; align-items: center; gap: 6px;
+      position: absolute; top: var(--chrome-h); left: 0; right: 0;
+      z-index: 44; height: 46px; padding: 0 10px;
+      background: var(--surface); border-bottom: 1px solid var(--line);
+      box-shadow: 0 4px 14px rgba(63,49,35,.07);
+      overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+    }
+    #aware-bar.show { display: flex; }
+    body.is-empty #aware-bar { display: none; }
+    #aware-bar .aw-label { flex: 0 0 auto; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+    #aware-bar .aw-tool {
+      flex: 0 0 auto; min-height: 34px; padding: 0 12px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+      font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    #aware-bar .aw-tool:focus-visible, #aware-bar .aw-close:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+    @media (hover: hover) { #aware-bar .aw-tool:hover { border-color: var(--accent); color: var(--accent); } }
+    /* Sticky at the right edge: on a 375 px phone the four buttons scroll sideways, and the way out
+       must never scroll away with them (measured 2026-12-11: unstuck, the × sat off-screen). */
+    #aware-bar .aw-close {
+      flex: 0 0 auto; margin-left: auto; min-width: 34px; min-height: 34px;
+      position: sticky; right: -10px; box-shadow: -10px 0 10px var(--surface);
+      border: 0; background: var(--surface); color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer;
+    }
     #format-bar select {
       font: inherit; font-size: 13px; min-height: 34px; border-radius: 8px;
       border: 1px solid var(--line); background: var(--bg); padding: 0 6px; color: var(--ink);
@@ -1754,7 +1782,7 @@
       /* FAQ reads as a broadsheet: two columns under one heading */
       .ld-faq { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--sp-48); align-items: start; }
       .ld-faq h2 { grid-column: 1 / -1; }
-      #format-bar, #sig-bar { justify-content: center; }
+      #format-bar, #sig-bar, #aware-bar { justify-content: center; }
     }
 
     /* inline text editor overlay */
@@ -2346,6 +2374,9 @@
 
 
   <div id="format-bar" role="toolbar" aria-label="Format teks"></div>
+  <!-- The "Bisa juga" strip (js/v2/aware-card.js): offered once when a file opens, in the contextual-bar
+       slot, one z-step under #format-bar and #sig-bar so they win when they appear. Filled by JS. -->
+  <div id="aware-bar" role="toolbar" aria-label="Bisa juga"></div>
   <div id="sig-bar" role="toolbar" aria-label="Aksi tanda tangan">
     <span id="sig-bar-label"></span>
     <button id="btn-all-pages">Terapkan ke Semua Hal.</button>
