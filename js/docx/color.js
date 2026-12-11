@@ -621,7 +621,7 @@ function matchText(ctx, events, stats) {
     segs[0].s = 0; segs[segs.length - 1].end = len;
     const paint = (target, sg) => { target.color = sg.c && sg.c !== '000000' ? sg.c : null; target.colorZ = sg.z; resolved.add(target); };
     if (segs.length === 1 || !horizontalPage || Math.abs(uy) > 1e-3 || ux < 0) {
-      paint(r, segs.reduce((x, y) => (y.end - y.s > x.end - x.s ? y : x))); // cannot split: the colour that covers most of it
+      paint(r, segs.reduce((x, y) => (y.end - y.s > x.end - x.s ? y : x), segs[0])); // cannot split: the colour that covers most of it
       out.push([r]);
       continue;
     }

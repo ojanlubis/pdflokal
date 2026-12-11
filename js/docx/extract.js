@@ -53,7 +53,9 @@ export function fontInfoOf(fontObj, generic) {
   for (const [re, f] of ALIAS) if (re.test(fam)) { family = f; break; }
   if (!family) {
     // A generator placeholder ("F1", "g d0 f1", "CIDFont") teaches nothing.
-    const uninformative = !fam || /^(f|c|g|tt|font|cidfont|type|d|[a-z]\d*)(\s?\d+)*$/i.test(fam) || fam.length < 3;
+    // One flat character class after the prefix, no nested quantifier (Sonar S5852: `(\s?\d+)*` could
+    // backtrack exponentially). Same matches: `fam` is already whitespace-collapsed and trimmed above.
+    const uninformative = !fam || /^(?:f|c|g|tt|font|cidfont|type|d|[a-z])[\s\d]*$/i.test(fam) || fam.length < 3;
     if (!uninformative) family = fam;
   }
   fam = '';

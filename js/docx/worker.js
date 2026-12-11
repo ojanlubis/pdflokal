@@ -124,7 +124,8 @@ async function run(msg) {
 self.onmessage = (e) => {
   const m = e.data;
   if (!m) return;
-  if (m.type === 'convert') run(m);
+  // run() and init() report their own errors to the page; a throw that escapes them still must.
+  if (m.type === 'convert') run(m).catch(reportEscaped);
   else if (m.type === 'ocr-result') {
     const w = ocrWaiting.get(m.id);
     if (!w) return;
@@ -133,4 +134,8 @@ self.onmessage = (e) => {
   }
 };
 
-init();
+function reportEscaped(e) {
+  self.postMessage({ type: 'error', name: (e && e.name) || 'Error', message: String((e && e.message) || e) });
+}
+
+init().catch(reportEscaped);
