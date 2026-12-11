@@ -44,6 +44,7 @@ const VALID_PROPS = {
   even_offer: { action: 'shown' },
   // aware_card — the "Bisa juga" strip (2026-12-11).
   aware_card: { action: 'tap', tool: 'pisah', pages: '6-20' },
+  help_hint: { action: 'act', topic: 'unduh' },
   // ocr_run — one recognition pass over one page (2026-08-23, rung S2).
   // `lines` uses OCR_LINES_BUCKET, which has a '0' the page bucket does not:
   // "recognised nothing" is the outcome this event exists to be able to see.

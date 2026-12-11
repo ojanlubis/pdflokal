@@ -633,6 +633,15 @@ export const SCHEMA = {
     tool: ['halaman', 'pisah', 'gabung', 'kompres', 'ttd', 'gambar', 'none'],
     pages: PAGES_BUCKET,
   },
+  // help_hint (2026-12-11): the answer shown under a "how do I" note in the
+  // feedback form (js/v2/help-hint.js). 'shown' is once per topic per opening
+  // of the form; 'act' is its button (Unduh, the photo picker, Teks). It carries
+  // the topic only, never a word of the note: the note travels, as before, only
+  // if the person presses Kirim.
+  help_hint: {
+    action: ['shown', 'act'],
+    topic: ['unduh', 'foto', 'ukuran', 'geser', 'isi'],
+  },
   scan_offer: {
     action: ['shown', 'accepted', 'dismissed'],
     // 'ocr' (added 2026-08-23, rung S2): the offer's fourth option — recognise
