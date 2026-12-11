@@ -148,7 +148,7 @@ test.describe('stamp moments — mobile', () => {
     await page.tap('#btn-download');
     // The tiny text-only fixture cannot shrink: the honesty guard returns the
     // original bytes and the segment says so; the stamp gives it a face.
-    await page.tap('text=Compress');
+    await page.tap('#ds-size >> text=Kompres');
     await expect(page.locator('#dl-sheet .v2-stamp', { hasText: 'Sudah optimal' }))
       .toBeAttached({ timeout: 8000 });
     await expect(page.locator('#dl-sheet')).toContainText('file sudah optimal');
