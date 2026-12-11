@@ -36,6 +36,13 @@ export const UPDATES = [
     approved: true,
   },
   {
+    id: '2026-12-11-bisa-juga',
+    date: '2026-12-11',
+    text: 'Habis buka file, Gabung, Pisah, Kompres dan lainnya langsung ada di atas halaman.',
+    en: 'Open a file and Merge, Split, Compress and more sit right above the page.',
+    approved: false,
+  },
+  {
     id: '2026-12-11-kartu-beranda',
     date: '2026-12-11',
     text: 'Edit PDF, Pisah PDF, dan Atur Halaman sekarang langsung ada di beranda.',

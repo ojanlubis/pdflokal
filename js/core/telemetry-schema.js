@@ -622,6 +622,17 @@ export const SCHEMA = {
   even_offer: {
     action: ['shown', 'accepted', 'dismissed'],
   },
+  // aware_card (2026-12-11): the "Bisa juga" strip offered when a file opens
+  // (js/v2/aware-card.js; seat specs/spec-awareness-card.md). 'shown' and
+  // 'holdout' fire at the same moment, one per visit, and say which arm the
+  // browser is in; 'tap' carries the button's tool; 'close' is the ×;
+  // 'download' is the first download ending this visit's showing. The test
+  // compares page-tool use between browsers that sent 'shown' and 'holdout'.
+  aware_card: {
+    action: ['shown', 'holdout', 'tap', 'close', 'download'],
+    tool: ['halaman', 'pisah', 'gabung', 'kompres', 'ttd', 'gambar', 'none'],
+    pages: PAGES_BUCKET,
+  },
   scan_offer: {
     action: ['shown', 'accepted', 'dismissed'],
     // 'ocr' (added 2026-08-23, rung S2): the offer's fourth option — recognise

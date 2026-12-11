@@ -366,6 +366,19 @@ export default {
     rowEvened: 'Lebar halaman sudah disamakan',
   },
 
+  // The "Bisa juga" strip when a file opens (js/v2/aware-card.js). DRAFT copy by the seat, 2026-12-11,
+  // awaiting Ojan's approval (EXCLUDE 2); labels follow the homepage cards, shortened to fit a phone.
+  aware: {
+    label: 'Bisa juga:',
+    halaman: 'Atur Halaman',
+    pisah: 'Pisah',
+    gabung: 'Gabung',
+    kompres: 'Kompres',
+    ttd: 'Tanda Tangan',
+    gambar: 'Jadi Gambar',
+    close: 'Tutup',
+  },
+
   // The bug-report card (js/v2/bug-report-prompt.js): the founder's own words
   bugPrompt: {
     small: 'Halo user PDFLokal',
