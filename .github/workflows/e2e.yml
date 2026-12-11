@@ -53,7 +53,9 @@ jobs:
     # ("does not support chromium on ubuntu26.04-x64", 2026-12-11). A browser cache hit hid it
     # until package-lock.json changed the cache key. Unpin once Playwright supports it.
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # 60, not 45: the suite itself took 44.0 min on 2026-12-11 (#206), so 45 cancelled runs
+    # mid-suite (main 08:48 UTC, #207) and a cancelled run names no failing test.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
