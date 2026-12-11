@@ -718,6 +718,7 @@ const stream = createViewportStream({
   scrollEl,
   slots: () => slots,
   rasterize: (page) => rasterizer.rasterize(page, { scale: rasterScaleFor(page) }),
+  releasePage: (page) => { if (rasterizer) rasterizer.releasePage(page); },
   onPosition: (current, total) => {
     pill.textContent = `${current} / ${total}`;
     pill.classList.add('show');
