@@ -383,6 +383,15 @@ export default {
   },
 
   // The bug-report card (js/v2/bug-report-prompt.js): the founder's own words
+  // The second ask on a thumbs-down note that says only "bug"
+  // (js/core/bug-note.js; js/v2/feedback-form.js and js/v2/edit-feedback.js).
+  // TODO(copy): drafts, his to rewrite.
+  bugNote: {
+    ask: 'Biar bisa kita benerin: tadi lagi ngapain, terus apa yang salah?',
+    example: 'Misalnya: pas unduh, tulisannya geser ke bawah.',
+    sendAnyway: 'Atau tekan Kirim lagi buat kirim apa adanya.',
+  },
+
   bugPrompt: {
     small: 'Halo user PDFLokal',
     big: 'Kabarin kalo ada bug yaa, di sini',

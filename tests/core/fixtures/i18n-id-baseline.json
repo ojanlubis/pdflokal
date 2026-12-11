@@ -1112,6 +1112,26 @@
       "js/v2/page-manager.js"
     ]
   },
+  "bugNote.ask": {
+    "text": "Biar bisa kita benerin: tadi lagi ngapain, terus apa yang salah?",
+    "src": [
+      "js/v2/edit-feedback.js",
+      "js/v2/feedback-form.js"
+    ]
+  },
+  "bugNote.example": {
+    "text": "Misalnya: pas unduh, tulisannya geser ke bawah.",
+    "src": [
+      "js/v2/edit-feedback.js",
+      "js/v2/feedback-form.js"
+    ]
+  },
+  "bugNote.sendAnyway": {
+    "text": "Atau tekan Kirim lagi buat kirim apa adanya.",
+    "src": [
+      "js/v2/feedback-form.js"
+    ]
+  },
   "bugPrompt.small": {
     "text": "Halo user PDFLokal",
     "src": [
