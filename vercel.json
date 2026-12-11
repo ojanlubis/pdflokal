@@ -1,4 +1,6 @@
 {
+  "buildCommand": "node scripts/build-dist.mjs",
+  "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {

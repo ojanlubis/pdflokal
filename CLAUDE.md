@@ -14,6 +14,10 @@ to pdflokal.id.
 - **Vanilla JS, native ES modules, no build step, no bundler, no framework** — that constraint is the
   moat. **The CLIENT has no npm runtime deps and never will**; that is the half that is load-bearing,
   because it is what makes the product a folder of files a browser runs.
+  **No build step to develop; one at deploy** (Ojan 2026-12-11): `scripts/build-dist.mjs` minifies our own JS
+  per file (esbuild, no bundling, a public `.map` each), CSS and HTML into `dist/`, which Vercel serves and
+  Playwright judges (gate and CI set `PDFLOKAL_SERVE_DIR=dist`). The repo itself still runs with `npx serve`.
+  esbuild is a devDependency of the deploy, never of the client.
   **`api/` has zero npm dependencies too** (Turso via plain `fetch`, `api/_turso.js`). **The bar for
   any dependency: name what breaks without it.** `npm audit --omit=dev` keeps this honest.
 - **All vendor libs that touch the user's document are self-hosted in `js/vendor/`, zero CDN** — the

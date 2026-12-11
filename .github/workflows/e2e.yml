@@ -73,6 +73,7 @@ jobs:
       - run: npm run test:core
         env:
           OOXML_XSD_DIR: /home/runner/ooxml-xsd-v1
+      - run: npm run build:dist
 
       - name: Cache Playwright browsers
         id: pw-cache
@@ -90,6 +91,9 @@ jobs:
         run: npx playwright install-deps chromium
 
       - run: npx playwright test
+        env:
+          # The suite judges what the deploy serves: dist/, built by the step above.
+          PDFLOKAL_SERVE_DIR: dist
 
       - name: Upload Playwright report on failure
         if: failure()

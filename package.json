@@ -10,6 +10,7 @@
     "lint": "eslint js/",
     "lint:fix": "eslint js/ --fix",
     "test:core": "node --test tests/core/*.test.mjs",
+    "build:dist": "node scripts/build-dist.mjs && node scripts/build-dist.mjs --check",
     "test": "playwright test",
     "test:mobile": "playwright test --project=mobile-chrome",
     "gate": "node scripts/qa-gate.mjs",
@@ -43,6 +44,8 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.60.0",
+    "acorn": "8.19.2",
+    "esbuild": "0.28.2",
     "eslint": "^10.0.3",
     "pixelmatch": "^7.2.0",
     "pngjs": "^7.0.0",

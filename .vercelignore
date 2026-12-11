@@ -1,13 +1,14 @@
 # What pdflokal.id serves is the app, not the repo. Without this file Vercel published
 # every tracked file: CLAUDE.md, decisions.md, docs/, tests/, CI config (all 200 on
 # 2026-10-04). Keep LICENSE served (AGPL notice). package.json stays: functions need it.
+# Since 2026-12-11 the site is served from dist/ (scripts/build-dist.mjs), which reads this
+# file for what not to serve; scripts/ is uploaded because the deploy runs it.
 /CLAUDE.md
 /decisions.md
 /CONTRIBUTING.md
 /CODE_OF_CONDUCT.md
 /README.md
 /docs
-/scripts
 /seo
 /i18n
 /.github

@@ -29,13 +29,13 @@ const isSetup = (command) => /^npm ci$|^npx playwright install(-deps)?\b|^sudo a
 
 test('CI runs every stage in the authoritative local gate, in order', () => {
   const commands = [...WORKFLOW.matchAll(/^\s*-\s+run:\s+(.+)$/gm)].map((match) => match[1].trim());
-  const required = ['npm run lint', 'npm run seo:check', 'npm run test:core', 'npx playwright test'];
+  const required = ['npm run lint', 'npm run seo:check', 'npm run test:core', 'npm run build:dist', 'npx playwright test'];
   const positions = required.map((command) => commands.indexOf(command));
 
   assert.ok(positions.every((position) => position >= 0),
     `CI commands ${JSON.stringify(commands)} must include ${JSON.stringify(required)}`);
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b),
-    'CI must preserve the gate order: lint, SEO, core, Playwright');
+    'CI must preserve the gate order: lint, SEO, core, dist, Playwright');
 });
 
 // The test above pins CI against a HARD-CODED list, so deleting a stage from
