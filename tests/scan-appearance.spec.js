@@ -100,10 +100,24 @@ test('real OCR edit preserves matched appearance through re-edit and undo/redo',
     return { x: box.x + (line.x + line.w / 2) * box.width / view.offsetWidth,
       y: box.y + (line.y + line.h / 2) * box.height / view.offsetHeight };
   }, id);
+  // Every frame the editor is seen in already wears the matched lettering: it
+  // opens in Helvetica while the match runs, and that must never be on screen.
+  await page.evaluate(() => {
+    window.__seen = new Set();
+    const tick = () => {
+      const ed = document.querySelector('.v2-text-edit');
+      if (ed && getComputedStyle(ed).opacity !== '0') window.__seen.add(`${ed.style.font}|${ed.style.left}|${ed.style.top}`);
+      if (!window.__stopSeen) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await page.mouse.click(point.x, point.y);
   const editor = page.locator('.v2-text-edit'); await expect(editor).toBeVisible();
   await expect(editor).toHaveCSS('font-family', /Tinos/);
   await expect(editor).toHaveCSS('font-weight', '700');
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.v2-text-edit')).opacity)).toBe('1');
+  const seen = await page.evaluate(() => { window.__stopSeen = true; return [...window.__seen]; });
+  expect(seen).toHaveLength(1); expect(seen[0]).toMatch(/Tinos/);
   await page.keyboard.type('Surat keterangan bekerja'); await page.keyboard.press('Enter');
   const read = () => page.evaluate(() => {
     const annotations = window.v2.getDoc().pages[0].annotations;
