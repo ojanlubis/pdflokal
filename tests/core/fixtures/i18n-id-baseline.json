@@ -242,7 +242,7 @@
     ]
   },
   "toast.merged": {
-    "text": "Dijepit jadi satu, sekarang {count} halaman",
+    "text": "Digabung jadi satu, sekarang {count} halaman",
     "src": [
       "js/v2/app.js"
     ]
