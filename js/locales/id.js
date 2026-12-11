@@ -35,7 +35,7 @@ export default {
   sigBar: {
     signatureSelected: 'Tanda tangan terpilih',
     pictureSelected: 'Gambar terpilih',
-    armed: 'Pilih tempat untuk menempatkan',
+    armed: 'Ketuk halaman buat menaruhnya', // TODO(copy): draft 2026-12-11, was "Pilih tempat untuk menempatkan"
   },
 
   // The home screen's "see all tools" toggle
@@ -48,7 +48,7 @@ export default {
   toast: {
     armText: 'Pilih tempat untuk menulis',
     armWhiteout: 'Seret di halaman untuk menutup teks',
-    armSignature: 'Pilih tempat untuk menempatkan tanda tangan',
+    armSignature: 'Ketuk halaman buat menaruh tanda tangan', // TODO(copy): draft 2026-12-11
     armEdit: 'Edit teks asli. Tap tulisan yang mau kamu ubah',
     fontNotFont: 'File ini bukan font. Pilih file .ttf atau .otf',
     fontNoEmbed: 'Lisensi font ini melarang dipakai di PDF',
@@ -82,7 +82,7 @@ export default {
     pickFile: 'Pilih file PDF atau gambar ya',
     tooBig: '"{name}" terlalu besar (maks 100MB)',
     lockedReadOnly: 'PDF ini terkunci, bisa dibaca dan diedit, tapi hasil editnya jadi gambar per halaman', // TODO(copy): draft 2026-12-11
-    openLocked: 'File itu dikunci sandi, jadi nggak bisa dibuka di sini',
+    openLocked: 'File itu dikunci sandi. Buka pakai sandinya di aplikasi lain, simpan tanpa sandi, lalu buka lagi di sini.', // TODO(copy): draft 2026-12-11, says what to do next
     openFailedOne: 'File itu nggak bisa dibuka, mungkin kosong atau rusak',
     openFailedAll: 'Nggak ada file yang bisa dibuka, mungkin kosong atau rusak',
     openFailed: 'Gagal membuka file',
