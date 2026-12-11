@@ -60,7 +60,7 @@ export default {
     // wording, approved 2026-10-03.
     notText: 'Nggak ada teks di situ. Kalau gambar, pakai Tip-Ex.',
     lineNoWrap: 'Baris ini nggak bisa turun, jadi melebar ke samping.',
-    armEditLocked: 'PDF ini dikunci, hasil edit nggak bisa diunduh.',
+    armEditLocked: 'PDF ini dikunci, jadi hasil editnya diunduh sebagai gambar per halaman.', // TODO(copy): draft 2026-12-11, his words pending
     armEditSigned: 'Ada meterai/TTD digital. Kalau diedit, jadi nggak sah.',
     charRefused: '"{ch}" nggak bisa ditulis, font-nya nggak punya.',
     noReadableText: 'Nggak ada tulisan yang kebaca',
@@ -81,7 +81,7 @@ export default {
     stillLoading: 'Sebentar ya, file sebelumnya masih dimuat',
     pickFile: 'Pilih file PDF atau gambar ya',
     tooBig: '"{name}" terlalu besar (maks 100MB)',
-    lockedReadOnly: 'PDF ini terkunci, bisa dibaca, tapi nggak bisa disimpan ulang',
+    lockedReadOnly: 'PDF ini terkunci, bisa dibaca dan diedit, tapi hasil editnya jadi gambar per halaman', // TODO(copy): draft 2026-12-11
     openLocked: 'File itu dikunci sandi, jadi nggak bisa dibuka di sini',
     openFailedOne: 'File itu nggak bisa dibuka, mungkin kosong atau rusak',
     openFailedAll: 'Nggak ada file yang bisa dibuka, mungkin kosong atau rusak',
@@ -104,6 +104,9 @@ export default {
     signedNote: 'Dokumen ini punya meterai atau tanda tangan digital. Kalau disimpan dari sini, segelnya rusak dan dokumen bisa gagal diverifikasi. File aslimu nggak berubah.',
     // Shown beside signedNote when a Tip-Ex (or an Edit/Hapus whose cut fell back
     // to a cover) is painted over text that stays in the PDF. PDF format only.
+    // A locked source is written as pictures (core/export.js addLockedPagePicture).
+    // TODO(copy): draft 2026-12-11, his words pending.
+    lockedNote: 'PDF ini terkunci, jadi halamannya disimpan sebagai gambar. Teksnya nggak bisa diblok atau dicari.',
     coveredNote: 'Yang ditutup masih ada di file. Buat isi rahasia, unduh sebagai Gambar.',
     auto: 'Otomatis',
     compressFailed: 'Kompres gagal, pakai ukuran asli ya',
