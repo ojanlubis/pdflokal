@@ -633,6 +633,15 @@ export const SCHEMA = {
     tool: ['halaman', 'pisah', 'gabung', 'kompres', 'ttd', 'gambar', 'none'],
     pages: PAGES_BUCKET,
   },
+  // bug_note (2026-12-11): a thumbs-down note that says only "bug" gets one
+  // more question before it sends (core/bug-note.js). 'asked' is that question
+  // showing; then 'detailed' if the note they send has more in it, or
+  // 'sent_bare' if they sent it as it was. 'where' is the door: the general
+  // form or the edit pill. Never the note itself.
+  bug_note: {
+    where: ['form', 'pill'],
+    action: ['asked', 'detailed', 'sent_bare'],
+  },
   scan_offer: {
     action: ['shown', 'accepted', 'dismissed'],
     // 'ocr' (added 2026-08-23, rung S2): the offer's fourth option — recognise

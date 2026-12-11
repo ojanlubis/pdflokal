@@ -32,9 +32,15 @@
  *   - the stashed sample is freed (pendingSample = null) the instant this
  *     round resolves ANY way, and again at the start of the next round —
  *     never held across edits.
+ *
+ * BARE "BUG" NOTES (2026-12-11): a 👎 note that says only "bug" gets one more
+ * question before it sends (askForDetail(), js/core/bug-note.js). Text only:
+ * it never reads or holds pendingSample, and a Kirim that carries the crops is
+ * never asked about, so none of the invariants above move.
  */
-import { feedback } from './telemetry.js';
+import { feedback, tel } from './telemetry.js';
 import { t as tr } from '../lib/i18n.js';
+import { isBareBugNote } from '../core/bug-note.js';
 
 const ASK_MS = 7000;   // ignored ask → vanish, no vote recorded
 const NOTE_MS = 25000; // ignored open note box → record the 👎 without a note
@@ -48,6 +54,7 @@ let resolved = false;
 let pendingSample = null; // {before, after} PNG data URLs, or null — Increment D
 let noteInputEl = null;   // live reference so setFeedbackSample() can re-render
 let bottomEl = null;      // just the button/ask area without losing typed note text
+let bugAsked = false;     // a bare "bug" note was asked about once this round
 
 function injectStyleOnce() {
   if (document.getElementById('edit-feedback-style')) return;
@@ -97,6 +104,7 @@ function injectStyleOnce() {
     #edit-feedback .ef-bottom { display: flex; flex-direction: column; gap: 8px; }
     #edit-feedback .ef-bottom > .ef-send { align-self: flex-end; }
     #edit-feedback .ef-ask-q { font-weight: 600; }
+    #edit-feedback .ef-bugask { font-weight: 600; white-space: normal; }
     #edit-feedback .ef-ask-sub { color: var(--muted, #79716b); font-size: 12px; line-height: 1.4; }
     #edit-feedback .ef-crops { display: flex; flex-direction: column; gap: 6px; }
     #edit-feedback .ef-crop-item { display: flex; align-items: center; gap: 8px; }
@@ -139,7 +147,7 @@ function clear() { while (body.firstChild) body.removeChild(body.firstChild); }
 // Increment D memory hygiene: drop the stashed crops. Called on every path
 // that ends a round (resolved either way, abandoned, or a fresh round
 // starting) so a sample never survives past the 👎 it was captured for.
-function freeSample() { pendingSample = null; noteInputEl = null; bottomEl = null; }
+function freeSample() { pendingSample = null; noteInputEl = null; bottomEl = null; bugAsked = false; }
 
 // Close the pill; a still-open 👎 is recorded note-less exactly once.
 function finish() {
@@ -168,12 +176,45 @@ function renderThanks() {
 // 'Nggak usah' and the plain no-sample Kirim both call this with `false`.
 function submitDown(withSample) {
   if (resolved) return;
-  resolved = true; downPending = false;
   const note = noteInputEl ? noteInputEl.value : '';
+  // BARE "BUG" NOTE (js/core/bug-note.js): ask once what they were doing, then
+  // the next press sends whatever the box holds. Text only: this never reads or
+  // changes pendingSample. A Kirim WITH the crops is never asked about (the
+  // crops show what went wrong). After "Nggak usah" it asks, and the buttons
+  // still mean what they said: the next Kirim sends crops, Nggak usah does not.
+  if (!withSample && !bugAsked && isBareBugNote(note)) {
+    askForDetail();
+    return;
+  }
+  if (bugAsked) {
+    try { tel('bug_note', { where: 'pill', action: isBareBugNote(note) ? 'sent_bare' : 'detailed' }); } catch { /* never throws */ }
+  }
+  resolved = true; downPending = false;
   const sample = withSample && pendingSample ? pendingSample : undefined;
   try { feedback('down', note, sample); } catch { /* never throws */ }
   freeSample();
   renderThanks();
+}
+
+// The second ask, in place: a question line above the note row and an example
+// as the placeholder. What they typed stays, the cursor goes after it, and the
+// open-note timer restarts. If they then walk away, what they typed is sent as
+// it is rather than dropped, since they already pressed Kirim once.
+function askForDetail() {
+  bugAsked = true;
+  try { tel('bug_note', { where: 'pill', action: 'asked' }); } catch { /* never throws */ }
+  const wrap = noteInputEl && noteInputEl.closest('.ef-notewrap');
+  if (wrap && !wrap.querySelector('.ef-bugask')) {
+    wrap.insertBefore(el('div', 'ef-bugask', tr('bugNote.ask')), wrap.firstChild);
+  }
+  if (noteInputEl) {
+    noteInputEl.placeholder = tr('bugNote.example');
+    noteInputEl.focus();
+    const end = noteInputEl.value.length;
+    try { noteInputEl.setSelectionRange(end, end); } catch { /* not every input allows it */ }
+  }
+  clearTimer();
+  hideTimer = setTimeout(() => submitDown(false), NOTE_MS);
 }
 
 function cropRow(label, dataUrl) {
