@@ -381,6 +381,13 @@ export default {
     },
   },
 
+  // TODO(copy): drafts, his to rewrite (see id.js bugNote).
+  bugNote: {
+    ask: 'So we can fix it: what were you doing, and what went wrong?',
+    example: 'For example: when I downloaded, the text moved down.',
+    sendAnyway: 'Or press Send again to send it as it is.',
+  },
+
   bugPrompt: {
     small: 'Hello, PDFLokal user',
     big: 'Please let me know about any bugs, here',

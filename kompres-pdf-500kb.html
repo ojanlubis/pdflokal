@@ -612,6 +612,18 @@
       box-shadow: 0 1px 6px rgba(0,0,0,.22);
     }
 
+    /* The second ask on a bare "bug" note. Ink, not red: it is a question, not
+       an error, and red on this sheet means touchable. */
+    #fb-bug:not([hidden]) {
+      display: block; margin: var(--sp-8) 0 0;
+      padding: var(--sp-8) var(--sp-12);
+      border-radius: var(--r-control); background: var(--dzfill);
+      font-size: 13px; line-height: 1.45;
+    }
+    #fb-bug p { margin: 0; }
+    #fb-bug-ask { color: var(--ink); font-weight: 600; }
+    #fb-bug-more { color: var(--muted); margin-top: 2px; }
+
     .fb-thumbs { display: flex; gap: var(--sp-8); }
     .fb-thumbs button {
       flex: 1 1 0;
@@ -2787,6 +2799,15 @@
         <div id="fb-help" hidden>
           <p id="fb-help-text"></p>
           <button type="button" id="fb-help-act" hidden></button>
+        </div>
+        <!-- THE SECOND ASK ON A BARE "BUG" NOTE (js/core/bug-note.js). Hidden until
+             someone picks Kurang, writes only "bug" and presses Kirim; then it asks
+             what they were doing, and the next Kirim sends whatever the box holds.
+             Text comes from js/locales bugNote.* (drafts, TODO(copy)), so no words
+             live here. -->
+        <div id="fb-bug" hidden role="status">
+          <p id="fb-bug-ask"></p>
+          <p id="fb-bug-more"></p>
         </div>
         <!-- The pasted image, shown back before it can be sent. A screenshot
              the sender never saw is a screenshot they did not really choose. -->

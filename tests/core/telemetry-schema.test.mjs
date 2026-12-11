@@ -40,6 +40,8 @@ const VALID_PROPS = {
   },
   // scan_offer — the scan dead end's affordance (2026-07-28).
   scan_offer: { action: 'shown', tool: 'none' },
+  // bug_note — the second ask on a bare "bug" note (2026-12-11).
+  bug_note: { where: 'form', action: 'asked' },
   // even_offer — the Samakan lebar ask (2026-11-03).
   even_offer: { action: 'shown' },
   // aware_card — the "Bisa juga" strip (2026-12-11).
