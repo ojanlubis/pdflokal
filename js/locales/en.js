@@ -115,6 +115,8 @@ export default {
       search: 'Finding the right size… (attempt {pass})',
       images: 'Preparing images {done}/{total}…',
       zip: 'Packing into a ZIP…',
+      wordStart: 'Preparing Word…',
+      word: 'Converting to Word {done}/{total}…',
     },
     size: {
       original: 'Original',
@@ -134,6 +136,7 @@ export default {
       },
       imageOne: 'Download 1 Image',
       imageZip: 'Download {count} Images · ZIP',
+      word: 'Download Word',
     },
     sub: {
       missed: "smallest possible: {size}, still over {cap}. Try removing pages you don't need.",
@@ -141,8 +144,14 @@ export default {
       saved: 'saves {pct}% of {size}',
       alreadySmallest: "already as small as it gets, can't be compressed further without damaging it",
       originalSize: 'original size',
+      word: 'Still in beta. If it comes out messy, tell us through Feedback.',
+    },
+    word: {
+      tooManyPages: 'Too many pages for this device (max {max}). Pick some of the pages first.',
+      tooLarge: 'This file is too big to turn into Word on this device. Try picking some of the pages.',
     },
     toast: {
+      wordDone: 'Done, it is a Word file now',
       zipDone: {
         one: 'Done. {count} image packed into one ZIP',
         other: 'Done. {count} images packed into one ZIP',

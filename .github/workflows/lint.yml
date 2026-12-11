@@ -23,6 +23,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The PDF-to-Word checks validate every .docx against the official OOXML schemas with xmllint, and
+      # CI requires it (tests/core/docx-validate.test.mjs). The schemas are fetched once, pinned by sha256
+      # (scripts/lib/ooxml-schemas.mjs), and cached so a run does not depend on ecma-international.org.
+      - run: sudo apt-get install -y --no-install-recommends libxml2-utils
+      - uses: actions/cache@v4
+        with:
+          path: /home/runner/ooxml-xsd-v1
+          key: ooxml-xsd-v1
       - run: npm run lint
       # The SEO tool pages are GENERATED from seo/pages.json + index.html. Without
       # this, editing index.html and forgetting `npm run seo` silently leaves the
@@ -32,3 +40,5 @@ jobs:
       # PR (js/updates.js, docs/, Markdown) skips e2e (e2e.yml, its deny-list filter), and its one real check, the
       # maker-card test (90-char cap, an `en` line), lives here. Branch + CI rules: seat decisions 2026-11-03.
       - run: npm run test:core
+        env:
+          OOXML_XSD_DIR: /home/runner/ooxml-xsd-v1

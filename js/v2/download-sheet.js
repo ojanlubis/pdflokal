@@ -4,7 +4,8 @@
  * Founder-approved design (simulated first, Jul 2): conversions and
  * compression are OUTPUT FORMATS, not editing verbs — so they live here, on
  * the way out, and the toolbar stays pure. Axes: Format (PDF | Gambar) ×
- * Ukuran × Halaman. Decisions locked: ONE compress preset · JPG default (no
+ * Ukuran × Halaman, plus Word (PDF→Word, open beta since 2026-12-11: Ojan's "taro di sheet
+ * Unduh"; Word has no Ukuran). Decisions locked: ONE compress preset · JPG default (no
  * AVIF — canvas can't encode it, old devices can't read it) · many images =
  * one ZIP · "Pilih halaman" reuses Kelola Halaman, never a second picker.
  *
@@ -24,7 +25,30 @@ import { showStamp } from './celebrate.js';
 import { buildPdfArtifact } from './pdf-builder.js';
 import { passThroughSource } from '../core/export.js';
 import { coveredNoteShows } from './edit-expectations.js';
+/* global ImageBitmap */
 import { isIOS } from '../core/ios.js';
+
+// PDF→WORD (2026-12-11, open beta; seat decisions 2026-12-11 ~16:00). The engine is
+// js/docx/ (client.js is its one entry, loaded only on the first Word download). It is
+// fed the BUILT pdf (state.base), so edits, signatures and the page selection all ride
+// along, exactly as the image path does. Device limits (pages, bytes) are the engine's
+// own: docx/policy.js, refused before any work as a LimitError with a code.
+const WORD_LIMIT_CODES = new Set(['too-many-pages', 'input-too-large', 'output-too-large']);
+
+// OCR for scanned pages: the editor's own engine (v2/ocr-engine.js, loaded only if the
+// converter meets a page with no text). Same shape as lab-docx.js, which the browser
+// spec drives. The worker hands an ImageBitmap; the engine wants a canvas.
+async function ocrForWord({ source, scale }) {
+  const [{ recognizeCanvas }, { ocrLinesToPageLines }] = await Promise.all([import('./ocr-engine.js'), import('../core/ocr-lines.js')]);
+  let canvas = source;
+  if (typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap) {
+    canvas = document.createElement('canvas');
+    canvas.width = source.width;
+    canvas.height = source.height;
+    canvas.getContext('2d').drawImage(source, 0, 0);
+  }
+  return ocrLinesToPageLines(await recognizeCanvas(canvas), scale);
+}
 
 // WHAT TO SAY WHEN IT FAILS, AND WHEN NOT TO SAY "TRY AGAIN".
 // Founder ruling via PM, 2026-07-29: advice that cannot work is worse than no
@@ -244,6 +268,7 @@ export function createDownloadSheet(deps) {
   // sheet closed while it still runs is not built). Image: the built PDF, or the
   // locked-PDF fallback that the image path is allowed to use instead. Pure read.
   function ctaHasBytes() {
+    if (state.format === 'word') return false; // a .docx is made at the tap, never ahead of it
     if (state.format === 'pdf') return !!(state.size === 'kompres' ? state.compressed : state.base);
     return !!(state.base || imageFallbackSource());
   }
@@ -393,6 +418,7 @@ export function createDownloadSheet(deps) {
 
     segSync('#ds-format', state.format);
     el('#ds-row-imgfmt').hidden = state.format !== 'img';
+    el('#ds-row-size').hidden = state.format === 'word';
     segSync('#ds-imgfmt', state.imgfmt);
 
     // Ukuran row depends on format.
@@ -422,6 +448,9 @@ export function createDownloadSheet(deps) {
           : `${fmtMB(state.compressed.size)} · <span class="ds-hemat">${tr('sheet.size.saved', { pct: Math.round((1 - state.compressed.size / state.base.size) * 100) })}</span>`;
       }
       mkBtn('kompres', tr('sheet.size.compress'), sub);
+    } else if (state.format === 'word') {
+      state.target = null;
+      state.size = 'asli';
     } else {
       state.target = null; // image export has its own size row; no PDF cap applies
       if (!['asli', 'sedang', 'kecil'].includes(state.size)) state.size = 'sedang';
@@ -507,6 +536,10 @@ export function createDownloadSheet(deps) {
       } else {
         sub.hidden = true;
       }
+    } else if (state.format === 'word') {
+      if (!state.exporting) main.textContent = `${tr('sheet.cta.word')}${halTxt}`;
+      sub.textContent = tr('sheet.sub.word');
+      sub.hidden = false;
     } else {
       main.textContent = n === 1 ? tr('sheet.cta.imageOne') : tr('sheet.cta.imageZip', { count: n });
       sub.textContent = `${state.imgfmt.toUpperCase()} · ${state.size === 'asli' ? tr('sheet.sub.originalSize') : `${IMG_DIMS[state.size]}px`}`;
@@ -520,7 +553,7 @@ export function createDownloadSheet(deps) {
     const b = e.target.closest('button');
     if (!b) return;
     state.format = b.dataset.v;
-    state.size = state.format === 'pdf' ? 'asli' : 'sedang';
+    state.size = state.format === 'img' ? 'sedang' : 'asli';
     render();
   });
   el('#ds-imgfmt').addEventListener('click', (e) => {
@@ -547,6 +580,10 @@ export function createDownloadSheet(deps) {
 
   el('#ds-cta').addEventListener('click', doExport);
   el('#ds-close').addEventListener('click', () => { markClose('x'); modal.close(); });
+  // A Word conversion still running when the sheet closes (any way out) is cancelled:
+  // the worker is killed at once and its memory goes with it (docx/client.js).
+  let wordAbort = null;
+  modal.addEventListener('close', () => { if (wordAbort) wordAbort.abort(); });
   modal.addEventListener('click', (e) => { if (e.target === modal) { markClose('backdrop'); modal.close(); } });
 
   // ---- export_sheet_close (2026-10-02) ------------------------------------------
@@ -577,6 +614,53 @@ export function createDownloadSheet(deps) {
     closeSnap = null;
     tel('export_sheet_close', { how, built: snap.built, waited_ms: durationBucket(snap.waited) });
   });
+
+  function exportFormat() {
+    if (state.format === 'pdf') return 'pdf';
+    if (state.format === 'word') return 'docx';
+    return state.imgfmt;
+  }
+
+  // PDF bytes in, { blob } out, or null when the conversion ended without a file that
+  // is not a failure of ours: the device limit refused it (toast says which lever
+  // works) or the person closed the sheet. A real failure throws to doExport's catch,
+  // which toasts and sends failure + failure_cause like every other export.
+  async function convertToWord(pdfBytes, n, seq) {
+    const t0 = performance.now();
+    const pages = pagesBucket(n);
+    let mode = 'none';
+    const main = el('#ds-cta-main');
+    main.textContent = tr('sheet.progress.wordStart');
+    wordAbort = new AbortController();
+    try {
+      const { convertPdfFile } = await import('../docx/client.js');
+      const r = await convertPdfFile(pdfBytes, {
+        signal: wordAbort.signal,
+        ocr: ocrForWord,
+        onMode: (m) => { mode = m; },
+        onProgress: (d, total) => { if (seq === state.seq) main.textContent = tr('sheet.progress.word', { done: d, total }); },
+      });
+      tel('docx_convert', { result: 'ok', mode, pages, duration: durationBucket(performance.now() - t0) });
+      return r;
+    } catch (err) {
+      const duration = durationBucket(performance.now() - t0);
+      if (err?.name === 'AbortError') {
+        tel('docx_convert', { result: 'cancel', mode, pages, duration });
+        return null;
+      }
+      if (err?.name === 'LimitError' || WORD_LIMIT_CODES.has(err?.code)) {
+        tel('docx_convert', { result: 'limit', mode, pages, duration });
+        deps.toast(err.code === 'too-many-pages'
+          ? tr('sheet.word.tooManyPages', { max: err.detail?.max ?? '' })
+          : tr('sheet.word.tooLarge'));
+        return null;
+      }
+      tel('docx_convert', { result: 'fail', mode, pages, duration });
+      throw err;
+    } finally {
+      wordAbort = null;
+    }
+  }
 
   async function doExport() {
     if (state.exporting) return;
@@ -628,6 +712,13 @@ export function createDownloadSheet(deps) {
         // No success note of its own: the BERES stamp (download chokepoint) is
         // the celebration; the toast after the branches only says where it went.
         deps.download(new Blob([src.bytes], { type: 'application/pdf' }), `${baseName}-pdflokal.pdf`, { whole: !state.picked });
+      } else if (state.format === 'word') {
+        const fallback = state.base ? null : imageFallbackSource();
+        if (!state.base && !fallback) throw state.buildError || new Error('build missing');
+        const done = await convertToWord(state.base ? state.base.bytes : fallback.bytes, n, seq);
+        if (!done) return; // refused by the device limit, or cancelled: already said and counted
+        deps.download(done.blob, `${baseName}-pdflokal.docx`, { whole: !state.picked });
+        doneNote = tr('sheet.toast.wordDone');
       } else {
         // The built PDF when we have it (it carries the annotations); the raw
         // source otherwise, but only where that is provably the whole truth —
@@ -704,7 +795,7 @@ export function createDownloadSheet(deps) {
       // Richer than the old event: the CHOICES are the product signal now.
       track('download', {
         tool: 'editor-v2',
-        format: state.format === 'pdf' ? 'pdf' : state.imgfmt,
+        format: exportFormat(),
         size: state.size,
         pages: state.picked ? 'some' : 'all',
       });
@@ -722,7 +813,7 @@ export function createDownloadSheet(deps) {
         // The CHOICES — same values the GA4 event above carries, now first-party
         // too: what they came to DO (compress? to image? extract pages?) instead
         // of just "a download happened". format normalises img→png/jpg like GA4.
-        format: state.format === 'pdf' ? 'pdf' : state.imgfmt,
+        format: exportFormat(),
         size: state.size,
         pages_scope: state.picked ? 'some' : 'all',
       });
@@ -775,7 +866,7 @@ export function createDownloadSheet(deps) {
     // e.g. { size: 'kompres' } for Kompres PDF, { format: 'img' } for PDF→Gambar.
     open(preset = {}) {
       if (modal.open) return; // double Ctrl+S / double-tap: showModal throws on open dialogs
-      state.format = preset.format === 'img' ? 'img' : 'pdf';
+      state.format = ['img', 'word'].includes(preset.format) ? preset.format : 'pdf';
       state.imgfmt = 'jpg';
       state.size = preset.size === 'kompres' && state.format === 'pdf' ? 'kompres' : 'asli';
       // A target cap arrives from /kompres-pdf-500kb and friends. Only honour one

@@ -58,11 +58,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The PDF-to-Word checks validate every .docx against the official OOXML schemas with xmllint, and
+      # CI requires it (tests/core/docx-validate.test.mjs). The schemas are fetched once, pinned by sha256
+      # (scripts/lib/ooxml-schemas.mjs), and cached so a run does not depend on ecma-international.org.
+      - run: sudo apt-get install -y --no-install-recommends libxml2-utils
+      - uses: actions/cache@v5
+        with:
+          path: /home/runner/ooxml-xsd-v1
+          key: ooxml-xsd-v1
       # Keep this order identical to scripts/qa-gate.mjs. A local green must
       # make the same claim as CI, including the headless domain suite.
       - run: npm run lint
       - run: npm run seo:check
       - run: npm run test:core
+        env:
+          OOXML_XSD_DIR: /home/runner/ooxml-xsd-v1
 
       - name: Cache Playwright browsers
         id: pw-cache

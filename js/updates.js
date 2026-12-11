@@ -29,6 +29,13 @@ import { getLocale } from './lib/i18n.js';
 
 export const UPDATES = [
   {
+    id: '2026-12-11-pdf-ke-word',
+    date: '2026-12-11',
+    text: 'Baru: PDF bisa jadi Word (beta). Buka PDF-nya, tekan Unduh, pilih Word.',
+    en: 'New: PDF to Word (beta). Open your PDF, tap Download, pick Word.',
+    approved: true,
+  },
+  {
     id: '2026-12-11-bisa-juga',
     date: '2026-12-11',
     text: 'Habis buka file, Gabung, Pisah, Kompres dan lainnya langsung ada di atas halaman.',
