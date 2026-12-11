@@ -63,7 +63,7 @@ export function createEvenWidths({ getDoc, history, onResized, toast, tel, dialo
   }
 
   // After a merge's own normalisation (app.js loadFilesInner): say what it did,
-  // and offer the way back. `merged` is the merge's own message ("Digabung jadi
+  // and offer the way back. `merged` is the merge's own message ("Dijepit jadi
   // satu, sekarang 4 halaman"), or null for files opened together onto an
   // empty editor, which never had a merge tally. The toast is one slot
   // (toast-layer.js), so the two travel as one message rather than one

@@ -88,7 +88,7 @@ export default {
     openFailed: 'Gagal membuka file',
     skipped: '{count} file dilewati, kosong atau rusak',
     mergeBlocked: 'PDF yang terbuka ini nggak bisa digabung dengan file lain',
-    merged: 'Digabung jadi satu, sekarang {count} halaman', // TODO(copy): draft 2026-12-11, was "Dijepit"
+    merged: 'Dijepit jadi satu, sekarang {count} halaman',
     addMoreFiles: 'Tambah file lainnya lewat menu File di kiri atas',
   },
 
