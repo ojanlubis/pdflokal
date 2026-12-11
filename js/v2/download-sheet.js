@@ -418,7 +418,11 @@ export function createDownloadSheet(deps) {
 
     segSync('#ds-format', state.format);
     el('#ds-row-imgfmt').hidden = state.format !== 'img';
-    el('#ds-row-size').hidden = state.format === 'word';
+    // Found through #ds-size, not the row's own id: #ds-row-size landed with
+    // Word (2026-12-11), and a shell older than that beside this module had
+    // render() setting .hidden on null, so the sheet never opened (Sentry
+    // 7894854666/-816, one Android phone, 16 taps). Same class as #ds-signed.
+    el('#ds-size').closest('.ds-row').hidden = state.format === 'word';
     segSync('#ds-imgfmt', state.imgfmt);
 
     // Ukuran row depends on format.

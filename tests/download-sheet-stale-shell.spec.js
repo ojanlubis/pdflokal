@@ -70,3 +70,27 @@ test('a shell without #ds-signed still opens the sheet, prices the file, and war
 
   expect(errors).toEqual([]);
 });
+
+// Sentry 7894854666 / 7894854816 (2026-12-11, one Android phone, 16 taps in two
+// minutes): the same skew one element later. #ds-row-size landed with Word, and a
+// shell from before it had render() setting .hidden on null, so the sheet never
+// opened. This shell is that one: the row is there, its id is not.
+test('a shell without #ds-row-size still opens the sheet and prices the file', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+
+  await page.evaluate(() => document.getElementById('ds-row-size').removeAttribute('id'));
+  expect(await page.locator('#ds-row-size').count()).toBe(0);
+
+  await page.setInputFiles('#file-input', path.join(__dirname, 'fixtures', 'sample-2pages.pdf'));
+  await expectFirstPage(page);
+
+  await page.click('#btn-download');
+  await expect(page.locator('#dl-sheet')).toBeVisible();
+  await expect(page.locator('#ds-cta-main')).toContainText(/\d+ KB|\d+,\d MB/, { timeout: 15000 });
+  await expect(page.locator('#ds-cta')).toBeEnabled();
+  await expect(page.locator('#ds-size button').first()).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
