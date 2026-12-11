@@ -19,6 +19,11 @@ import { expectFirstPage } from './helpers/render.js';
 import { armGanti, tapLine, lineBox, centerOf } from './helpers/lines.js';
 import { LINE, openDoc, paperPoint, armHapus, tapAt, annos } from './helpers/original-delete.js';
 
+// toast.armEditLocked, as id.js has it. The duration test below reads its length
+// from here, so a copy change moves the expected time with it instead of
+// failing on a number computed for the old sentence.
+const ARM_LOCKED = 'PDF ini dikunci, jadi hasil editnya diunduh sebagai gambar per halaman.';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const NASTY = (n) => path.join(__dirname, 'fixtures', 'nasty', n);
 const toast = (page) => page.locator('#toast');
@@ -122,7 +127,7 @@ test.describe('arming Edit on a locked or signed document', () => {
     await page.setInputFiles('#file-input', NASTY('terkunci-izin.pdf'));
     await expectFirstPage(page);
     await page.click('[data-tool="ganti"]');
-    await expect(toast(page)).toHaveText('PDF ini dikunci, jadi hasil editnya diunduh sebagai gambar per halaman.');
+    await expect(toast(page)).toHaveText(ARM_LOCKED);
     await page.click('[data-tool="ganti"]');
     await page.click('[data-tool="ganti"]');
     await expect(toast(page)).toHaveText('Edit teks asli. Tap tulisan yang mau kamu ubah');
@@ -186,13 +191,16 @@ test.describe('toast duration', () => {
         if (!on && window.__t0 !== null && window.__toastMs === null) window.__toastMs = performance.now() - window.__t0;
       }).observe(el, { attributes: true, attributeFilter: ['class'] });
     });
-    // let the import toast finish first, then arm: 8 words = 900 + 330 * 8 = 3540 ms
+    // let the import toast finish first, then arm. Expected: 900 + 330 per word
+    // (js/v2/edit-expectations.js), 4530 ms for the current 11-word sentence.
     await expect(toast(page)).not.toHaveClass(/show/, { timeout: 10000 });
     await page.evaluate(() => { window.__toastMs = null; window.__t0 = null; });
     await page.click('[data-tool="ganti"]');
     await expect.poll(() => page.evaluate(() => window.__toastMs), { timeout: 10000 }).not.toBeNull();
     const ms = await page.evaluate(() => window.__toastMs);
-    expect(ms).toBeGreaterThan(3200);
-    expect(ms).toBeLessThan(4200);
+    const want = 900 + 330 * ARM_LOCKED.split(/\s+/).length;
+    expect(want).toBeGreaterThan(2600); // still longer than the old fixed 2.6 s
+    expect(ms).toBeGreaterThan(want - 340);
+    expect(ms).toBeLessThan(want + 660);
   });
 });
