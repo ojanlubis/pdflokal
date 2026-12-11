@@ -20,12 +20,13 @@ import { expectFirstPage } from './render.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'sample-2pages.pdf');
 
-// The card opens THE MOMENT a whole-document download completes (his ruling
-// 2026-10-06): positive assertions allow only a beat for the Unduh sheet to close
-// first; negative ones wait past the share card's own 200ms and the old 4.4s stamp
-// delay before they count, so a regression to the old timing cannot hide.
-const SHOWS_WITHIN = 1_500;
-const NOT_BY = 5_000;
+// The card follows a whole-document download (his ruling 2026-10-06) after the
+// download confirmation has had 2.5s on screen (UI/UX pass 2026-12-11, feature-vote.js
+// CONFIRM_FIRST_MS): positive assertions allow that plus a beat for the Unduh sheet to
+// close; negative ones wait well past it before they count, so a regression to either
+// the old instant timing or a longer one cannot hide.
+const SHOWS_WITHIN = 4_000;
+const NOT_BY = 7_000;
 
 // ROUND 2 (2026-10-23): pdf-word and canvas-image ("Lagi dikerjakan"; Gambar is desktop-only for now), save-edits ("Done") are status
 // rows: small, a DISABLED checkbox (ticked when done), listed AFTER the six real options.
@@ -324,10 +325,10 @@ export function defineFeatureVoteSuite({ door }) {
       expect(JSON.parse(await ls(page, 'pdflokal_vote_ids'))).toEqual(['pdf-word', 'form-fill']);
     });
 
-    test('TIMING: the dialog is open within ~1s of the download event, and the share/coffee card is ABSENT for that download', async ({ page }) => {
+    test('TIMING: the dialog opens ~2.5s after the download event, once the confirmation has shown, and the share/coffee card is ABSENT for that download', async ({ page }) => {
       await wire(page);
       await openDoc(page);
-      // The dialog opens the moment the download is handed over, not seconds later.
+      // The dialog follows the download once the confirmation has had its 2.5s.
       // t0 is the app's own anchor click that triggers the file (the "download event"),
       // so the export build's time is not counted against the dialog.
       await page.evaluate(() => {
@@ -342,11 +343,12 @@ export function defineFeatureVoteSuite({ door }) {
       const dl = page.waitForEvent('download');
       await page.click('#ds-cta');
       await dl;
-      await expect.poll(() => page.evaluate(() => window.__t.open), { timeout: 3000 }).not.toBeNull();
+      await expect.poll(() => page.evaluate(() => window.__t.open), { timeout: 5000 }).not.toBeNull();
       const t = await page.evaluate(() => window.__t);
       expect(t.dl, 'the download anchor was never clicked').not.toBeNull();
-      expect(t.open - t.dl).toBeLessThan(1000);
-      expect(t.open - t.dl).toBeGreaterThanOrEqual(0);
+      // The confirmation gets its 2.5s first; then the card, without a long wait.
+      expect(t.open - t.dl).toBeLessThan(3500);
+      expect(t.open - t.dl).toBeGreaterThanOrEqual(2400);
       await expect(page.locator('#fv-form')).toBeVisible({ timeout: SHOWS_WITHIN });
       // and nothing else for this download: the share/coffee card is replaced outright
       await page.waitForTimeout(NOT_BY);
