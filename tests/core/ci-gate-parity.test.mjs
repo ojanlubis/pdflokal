@@ -23,8 +23,9 @@ const identity = (words) => {
   return out.join(' ');
 };
 
-// CI steps that install the runner, not stages that judge the tree.
-const isSetup = (command) => /^npm ci$|^npx playwright install(-deps)?\b/.test(command);
+// CI steps that install the runner (npm, the browser, xmllint for the .docx schema checks),
+// not stages that judge the tree.
+const isSetup = (command) => /^npm ci$|^npx playwright install(-deps)?\b|^sudo apt-get install\b/.test(command);
 
 test('CI runs every stage in the authoritative local gate, in order', () => {
   const commands = [...WORKFLOW.matchAll(/^\s*-\s+run:\s+(.+)$/gm)].map((match) => match[1].trim());
