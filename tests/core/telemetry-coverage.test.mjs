@@ -60,7 +60,7 @@ const GA4_ONLY = [
   'client_error', 'donate_tap', 'download', 'editor_action', 'file_failed', 'file_loaded',
   'gabungkan_used', 'ganti_no_text_layer', 'intent_armed', 'pwa_card_open',
   'pwa_install', 'pwa_installed', 'share_card_shown', 'share_sent', 'share_tap',
-  'template_card', 'tester_optin', 'tool_opened', 'vote_playstore',
+  'tester_optin', 'tool_opened', 'vote_playstore',
 ];
 
 /* `share_card_shown` / `share_tap` / `share_sent` added 2026-09-25 (founder ask:
@@ -79,14 +79,6 @@ const GA4_ONLY = [
  * the visitor's traffic source, which only GA4 carries. A RATIO, so ad-blocking
  * drops numerator and denominator alike. (`surface`, never `source`: GA4 reads
  * `source` as the session's traffic source, see lib/analytics.js GA4_RESERVED.) */
-
-/* `template_card` added 2026-09-03, and the test's own question answered rather
- * than waved past: it belongs on THIS rail, not the first-party one, because the
- * only number it has to support is a RATIO — Template-row clicks against tool-card
- * clicks. Tool cards emit `intent_armed`, which is on this same rail. Ad-blocking
- * suppresses both by the same factor, so the comparison survives it; moving one
- * side to a rail the other is not on would silently break exactly the comparison
- * the row was added to make. Revisit if it ever needs an ABSOLUTE count. */
 
 test('PARITY: the GA4-only event list is exactly what we think it is', () => {
   const tracked = [...names('track')].sort();

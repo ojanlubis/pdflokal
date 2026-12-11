@@ -21,8 +21,8 @@ test.describe('landing — mobile', () => {
     await expect(page.locator('.ld h1')).toContainText('Buat ngurus PDF.');
     await expect(page.locator('.ld-sub')).toHaveCount(0);
     await expect(page.locator('#toolbar')).toBeHidden();
-    await expect(page.locator('.ld-card')).toHaveCount(14);
-    await expect(page.locator('#ld-more')).toBeHidden(); // 10 behind the accordion
+    await expect(page.locator('.ld-card')).toHaveCount(15);
+    await expect(page.locator('#ld-more')).toBeHidden(); // 7 behind the accordion, 8 in view (2026-12-11)
 
     await page.setInputFiles('#file-input', FIXTURE);
     await expectFirstPage(page);
@@ -62,7 +62,7 @@ test.describe('landing — mobile', () => {
 
   test('Kelola Halaman card opens the sheet ready for splitting', async ({ page }) => {
     await page.goto('/');
-    await page.tap('#ld-lihat'); // Split lives behind the accordion
+    // Pisah PDF is in view since 2026-12-11: no accordion tap.
     const chooser = page.waitForEvent('filechooser');
     await page.tap('.ld-card[data-intent="split"]');
     await (await chooser).setFiles(FIXTURE);

@@ -123,18 +123,18 @@ test('3a. /en is lang="en", self-canonical, og:locale en_US', () => {
   assert.match(html, /^<!-- GENERATED FILE, DO NOT EDIT BY HAND\./, 'the generated-file banner is gone');
 });
 
-test('3b. /en carries everything `/` does: Template row, maker card, QRIS button and QR, in English', () => {
+test('3b. /en carries everything `/` does: tool cards, maker card, QRIS button and QR, in English', () => {
   const html = markupOnly(read(EN_FILE));
-  for (const present of ['id="maker-card"', 'id="tl-band"', 'id="sc-donate"', 'class="sc-qr"', '/images/qris.png', 'template.pdflokal.id/slip-gaji']) {
+  for (const present of ['id="maker-card"', 'id="ld-more"', 'id="sc-donate"', 'class="sc-qr"', '/images/qris.png', 'href="/qr"']) {
     assert.ok(html.includes(present), `/en lost ${present}: it must carry what \`/\` carries`);
   }
   // Same blocks, same count, as the Indonesian page: nothing was cut.
   const ids = markupOnly(TEMPLATE);
-  for (const re of [/class="tl-doc"/g, /id="maker-card"/g, /id="sc-donate"/g, /class="sc-qr"/g, /class="mk-list"/g]) {
+  for (const re of [/class="ld-card"/g, /id="maker-card"/g, /id="sc-donate"/g, /class="sc-qr"/g, /class="mk-list"/g]) {
     assert.equal((html.match(re) || []).length, (ids.match(re) || []).length, `${re} count differs between / and /en`);
   }
-  assert.deepEqual([...html.matchAll(/<a class="tl-doc"[^>]*>\s*<svg[\s\S]*?<\/svg>\s*<span>([^<]*)<\/span>/g)].map((m) => m[1]),
-    ['Payslip', 'Invoice', 'Receipt', 'Delivery note', 'Work order', 'QR code']);
+  assert.match(html, /<a class="ld-card" href="\/qr">\s*<svg[\s\S]*?<\/svg>\s*<b>QR code<\/b>/);
+  assert.ok(!html.includes('template.pdflokal.id/'), 'the Template row is back on /en (it left 2026-12-11)');
   assert.match(html, /<button id="sc-donate">[\s\S]*?Buy me a coffee\s*<\/button>/);
   assert.match(html, /aria-label="From Ojan"/);
   assert.match(html, /<p class="mk-label">Latest updates<\/p>/);

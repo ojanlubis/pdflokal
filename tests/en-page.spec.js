@@ -59,15 +59,16 @@ test.describe('/en', () => {
     if (process.env.EN_SHOT_DIR) await page.screenshot({ path: path.join(process.env.EN_SHOT_DIR, 'en-desktop.png'), fullPage: true });
   });
 
-  test('2. /en carries what `/` carries: Template row, QRIS button and QR, maker card, all in English', async ({ page }) => {
+  test('2. /en carries what `/` carries: tool cards, QRIS button and QR, maker card, all in English', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/en');
-    for (const sel of ['#maker-card', '#tl-band', '#sc-donate', '.sc-qr', 'img[src*="qris"]']) {
+    for (const sel of ['#maker-card', '#ld-more', '#sc-donate', '.sc-qr', 'img[src*="qris"]']) {
       expect(await page.locator(sel).count(), sel).toBeGreaterThan(0);
     }
-    // The Template row, translated.
-    expect(await page.locator('#tl-band .tl-doc span').allTextContents()).toEqual(['Payslip', 'Invoice', 'Receipt', 'Delivery note', 'Work order', 'QR code']);
+    // The first two rows of tool cards, translated (the Template row left 2026-12-11).
+    expect(await page.locator('.ld-grid:not(#ld-more) .ld-card b').count()).toBe(8);
+    await expect(page.locator('.ld-card[href="/qr"] b')).toHaveText('QR code');
     // The support card carries its donate button and QR, in English.
     await expect(page.locator('#sc-donate')).toContainText('Buy me a coffee');
     await expect(page.locator('.sc-qr p')).toHaveText('Scan with your e-wallet or mobile banking app.');

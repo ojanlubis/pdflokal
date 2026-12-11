@@ -1555,47 +1555,6 @@
     }
     .dropzone:active .dz-buka { transform: translateY(1px); box-shadow: 0 1px 0 var(--accent-down); }
     .dz-hint { display: block; font-size: var(--fs-n1); color: var(--muted); margin: var(--sp-12) 0 0; }
-    /* ── TEMPLATE LOKAL BAND — DRAFT 2026-09-03, NOT RULED.
-       Sits between the install chip and the tool cards (his order, 2026-09-02:
-       dropzone > install > template lokal > pdflokal cards).
-
-       🔑 IT IS DELIBERATELY NOT AN .ld-card, and that is the whole design
-       problem it exists to solve. Every .ld-card runs armIntent() then
-       fileInput.click() — the picker opens INSTANTLY, no navigation
-       (js/v2/app.js:2944). These do the opposite: they leave for another
-       origin, and there is no file. Same visual language would mean two
-       adjacent rows that look identical and answer differently, which is the
-       defect named in template-lokal/decisions.md 2026-09-02.
-
-       So the break is semantic, not decorative: tools are ICONS in a tile grid,
-       documents are PAGE SHAPES in a scrolling row. "I have a file, process it"
-       versus "I have no file, make me one". */
-    .tl-band { margin-top: var(--sp-24); padding-top: var(--sp-20); border-top: 1px solid var(--line); }
-    .tl-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-12); }
-    .tl-head b { font-size: var(--fs-0); font-weight: 700; letter-spacing: -.01em; }
-    .tl-head span { font-size: var(--fs-n1); color: var(--muted); }
-    .tl-row {
-      display: grid; grid-auto-flow: column; grid-auto-columns: 108px;
-      gap: var(--sp-12); margin-top: var(--sp-12);
-      overflow-x: auto; scroll-snap-type: x proximity;
-      padding-bottom: var(--sp-8); -webkit-overflow-scrolling: touch;
-    }
-    .tl-doc {
-      scroll-snap-align: start; text-decoration: none; color: var(--ink);
-      display: flex; flex-direction: column; gap: var(--sp-8);
-      align-items: center; justify-content: center;
-      background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-button);
-      padding: var(--sp-16) var(--sp-8); text-align: center;
-      transition: transform .1s ease, border-color .15s ease;
-    }
-    .tl-doc:active { transform: scale(.98); }
-    .tl-doc:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-    .tl-doc svg { width: 20px; height: 20px; color: var(--accent); }
-    .tl-doc span { font-size: var(--fs-n1); font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
-    /* From 720px the row fills the column: both edges line up with the dropzone
-       and the tool cards (his ask 2026-10-03, once the sixth card left a ragged
-       right edge). Below it the row stays a fixed-width swipe strip. */
-    @media (min-width: 720px) { .tl-row { grid-auto-columns: 1fr; overflow-x: visible; padding-bottom: 0; } }
     .ld-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-12); margin-top: var(--sp-16); }
     .ld-grid.more, #ld-more { margin-top: var(--sp-12); }
     #ld-more[hidden] { display: none; }
@@ -2512,72 +2471,52 @@
         <!-- "Mau ngapain hari ini?" was here and was RULED AWAY (2026-07-29).
              The cards say what they do; a label asking the question the cards
              already answer was one more thing competing for the same glance. -->
-        <!-- The 4/10 split is now the rule at every width, not just mobile
-             (RULED 2026-07-31 — max 4 columns on desktop too): the first grid
-             is the 4 always-visible cards, #ld-more is the 10 behind "Lihat
-             semua alat". They used to be bridged into one flex flow by a
-             .ld-toolbox wrapper for the old "all 14 visible" desktop layout;
-             that layout is gone, so the wrapper is too. -->
-        <!-- ⚠️ DRAFT 2026-09-03, NOT RULED, NOT PUSHED. Copy is Fauzan's and the
-             whole band is EXCLUDE 1 + 2 + 5 on specs/spec-low-risk-list.md. -->
-        <section class="tl-band" id="tl-band">
-          <div class="tl-row" role="list">
-          <a class="tl-doc" href="https://template.pdflokal.id/slip-gaji/buat" data-doc="slip-gaji">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><line x1="6" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/></svg>
-            <span>Slip Gaji</span>
-          </a>
-          <a class="tl-doc" href="https://template.pdflokal.id/invoice/buat" data-doc="invoice">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6z"/><polyline points="14 2 14 7 19 7"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="12" y2="17"/></svg>
-            <span>Invoice</span>
-          </a>
-          <a class="tl-doc" href="https://template.pdflokal.id/kwitansi/buat" data-doc="kwitansi">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v18l2-1.5L8 21l2-1.5L12 21l2-1.5L16 21l2-1.5L20 21V3z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="13" y2="12"/></svg>
-            <span>Kwitansi</span>
-          </a>
-          <a class="tl-doc" href="https://template.pdflokal.id/surat-jalan/buat" data-doc="surat-jalan">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 17V5a1 1 0 0 0-1-1H2v12a1 1 0 0 0 1 1h1"/><path d="M14 9h4l3 3v5h-2"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/><line x1="8.5" y1="17.5" x2="15.5" y2="17.5"/></svg>
-            <span>Surat Jalan</span>
-          </a>
-          <a class="tl-doc" href="https://template.pdflokal.id/spk/buat" data-doc="spk">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/></svg>
-            <span>SPK</span>
-          </a>
-          <a class="tl-doc" href="/qr" data-doc="qr">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
-            <span>QR Code</span>
-          </a>
-          </div>
-        </section>
+        <!-- The cards are ordered by what people need (ruled 2026-12-11, Ojan: "template lokal sepi... screen
+             real estate pdflokal dipake buat fitur2 aja. kecuali QR, QR ttp di baris pertama"). The Template
+             Lokal row is gone. The first grid is 8 cards, two rows of 4 on desktop: row one is what people
+             come for most (Edit, Gabung, Kompres, and QR by Ojan's word); row two is the tools people need but
+             find late (seat reference/tool-discovery-2026-12-11.md: on their first day, 1.8% of homepage
+             editors split a file, 4.7% merged, 2.9% compressed). The other 7 stay behind "Lihat semua alat".
+             Edit PDF arms Teks, the same intent /edit-pdf declares. QR has no data-intent: like the
+             /alat-gambar cards it is a plain link, not a file picker. -->
         <div class="ld-grid">
+          <a class="ld-card" href="/edit-pdf" data-intent="teks">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 5-2.414-2.414A2 2 0 0 0 14.172 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2"/><path d="M21.378 12.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/><path d="M8 18h1"/></svg>
+            <b>Edit PDF</b>
+          </a>
           <a class="ld-card" href="/gabung-pdf" data-intent="gabung">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
             <b>Gabung PDF</b>
-          </a>
-          <a class="ld-card" href="/tanda-tangan-pdf" data-intent="ttd">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-            <b>Tanda Tangan</b>
           </a>
           <a class="ld-card" href="/kompres-pdf" data-intent="kompres">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
             <b>Kompres PDF</b>
           </a>
+          <a class="ld-card" href="/qr">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
+            <b>QR Code</b>
+          </a>
+          <a class="ld-card" href="/tanda-tangan-pdf" data-intent="ttd">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            <b>Tanda Tangan</b>
+          </a>
           <a class="ld-card" href="/jpg-ke-pdf" data-intent="foto">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
             <b>Foto jadi PDF</b>
           </a>
-        </div>
-        <div class="ld-grid" id="ld-more" hidden>
           <a class="ld-card" href="/pisah-pdf" data-intent="split">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg>
             <b>Pisah PDF</b>
           </a>
+          <a class="ld-card" href="/hapus-halaman-pdf" data-intent="halaman">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <b>Atur Halaman</b>
+          </a>
+        </div>
+        <div class="ld-grid" id="ld-more" hidden>
           <a class="ld-card" href="/pdf-ke-jpg" data-intent="gambar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
             <b>PDF jadi Gambar</b>
-          </a>
-          <a class="ld-card" href="/edit-pdf" data-intent="teks">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
-            <b>Tambah Teks</b>
           </a>
           <a class="ld-card" href="/tanda-tangan-pdf" data-intent="paraf">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16c2-4 4-6 6-3s3 1 5-4"/><path d="M4 20h16"/></svg>
@@ -2586,10 +2525,6 @@
           <a class="ld-card" href="/edit-pdf" data-intent="tipex">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="2"/></svg>
             <b>Tip-Ex</b>
-          </a>
-          <a class="ld-card" href="/hapus-halaman-pdf" data-intent="halaman">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-            <b>Atur Halaman</b>
           </a>
           <a class="ld-card" href="/alat-gambar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m14 10 4-4"/><path d="M18 10V6h-4"/><path d="m10 14-4 4"/><path d="M6 14v4h4"/></svg>

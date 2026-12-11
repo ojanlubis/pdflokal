@@ -29,6 +29,13 @@ import { getLocale } from './lib/i18n.js';
 
 export const UPDATES = [
   {
+    id: '2026-12-11-kartu-beranda',
+    date: '2026-12-11',
+    text: 'Edit PDF, Pisah PDF, dan Atur Halaman sekarang langsung ada di beranda.',
+    en: 'Edit PDF, Split PDF and Arrange pages are now right on the home page.',
+    approved: false,
+  },
+  {
     id: '2026-11-27-font-sendiri',
     date: '2026-11-27',
     text: 'Bisa pakai font sendiri: pilih + Font sendiri di daftar font. Filenya nggak diunggah.',
