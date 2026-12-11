@@ -411,6 +411,33 @@ function openingZoom() {
     desktop: deviceClass() === 'desktop',
   });
 }
+
+// A WIDTH CHANGE REFITS A VIEW THE USER NEVER ZOOMED (UI/UX pass 2026-12-11):
+// rotating a phone, or narrowing a desktop window, kept the zoom fitted to the
+// OLD width, so the page ran off the right edge with a sideways scrollbar until
+// a reload. `fittedZoom` is the zoom the last fit produced (a load, a width
+// change of the pages, Ctrl/Cmd+0); once the user zooms, `zoom` differs from it
+// and their choice is left alone. Height-only resizes (a phone keyboard opening)
+// are ignored: the fit reads width only.
+let fittedZoom = null;
+let refitTimer = 0;
+let lastRefitWidth = window.innerWidth;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === lastRefitWidth) return;
+  lastRefitWidth = window.innerWidth;
+  clearTimeout(refitTimer);
+  refitTimer = setTimeout(() => {
+    if (doc.pages.length === 0 || zoom !== fittedZoom) return;
+    const next = openingZoom();
+    if (next === zoom) return;
+    // Keep the reader on the same part of the document across the rescale.
+    const at = scrollEl.scrollHeight > 0 ? scrollEl.scrollTop / scrollEl.scrollHeight : 0;
+    zoom = next;
+    fittedZoom = next;
+    applyZoom();
+    scrollEl.scrollTop = at * scrollEl.scrollHeight;
+  }, 150);
+});
 // zoom_tap reports the zoom BEFORE the press (core/telemetry-schema.js says why).
 // Emitted ahead of the change so `zoom` is still the view being rejected; the
 // tel() call is try/catch-armoured, so it can never stop the zoom from happening.
@@ -623,6 +650,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   const r = scrollEl.getBoundingClientRect();
   setZoomAnchored(next, r.left + r.width / 2, r.top + r.height / 2);
+  if (e.key === '0' || e.code === 'Numpad0') fittedZoom = zoom; // back to the fit: resizes refit again
 }, true);
 
 // Hold Space and drag = pan (grab cursor), the hand every canvas editor has. The
@@ -2036,6 +2064,7 @@ function afterWidthsChanged() {
   textRuns.invalidateAll();
   ocrIndex.invalidateAll();
   zoom = openingZoom();
+  fittedZoom = zoom;
   rebuildStage(); // applies zoom + sizer at the end
   refreshChrome(); // the step just recorded: Undo lights up
   if (document.getElementById('pm-sheet').open) pageManager.render();
@@ -3286,6 +3315,7 @@ function showEditor({ firstLoad, existingRescaled = false }) {
   if (wasEmpty && !window.history.state?.v2doc) pushEditorHistoryState();
 
   // Also on a merge that resized pages already on screen: see zoomAfterLoad.
+  const before = zoom;
   zoom = zoomAfterLoad({
     firstLoad,
     existingRescaled,
@@ -3294,6 +3324,7 @@ function showEditor({ firstLoad, existingRescaled = false }) {
     desktop: deviceClass() === 'desktop',
     pageWidths: pageWidths(),
   });
+  if (zoom !== before || firstLoad) fittedZoom = zoom; // a fit, not the user's own zoom
   rebuildStage(); // applies zoom + sizer at the end
 }
 
