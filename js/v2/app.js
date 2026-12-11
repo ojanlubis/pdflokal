@@ -469,8 +469,14 @@ function setZoomAnchored(next, midX, midY) {
   // offset drifts by (strips above the point) x (strip height) x (1 - ratio).
   // Anchor on the page under the midpoint instead: remember where the point sits
   // inside that page (page-space px, which DO scale linearly) and put it back.
+  // Binary search for the last page whose top is at or above the midpoint:
+  // pages are stacked top to bottom, so tops only grow. The old walk measured
+  // every page above the point on every zoom event (hundreds on a long file).
   let ref = null;
-  for (const s of slots) { if (s.view.getBoundingClientRect().top <= midY) ref = s.view; else break; }
+  for (let lo = 0, hi = slots.length - 1; lo <= hi;) {
+    const m = (lo + hi) >> 1;
+    if (slots[m].view.getBoundingClientRect().top <= midY) { ref = slots[m].view; lo = m + 1; } else { hi = m - 1; }
+  }
   const refOffset = ref ? (midY - ref.getBoundingClientRect().top) / zoom : 0;
   zoom = clamped;
   applyZoom();
@@ -586,6 +592,7 @@ on(scrollEl, 'touchend', endPinch);
 on(scrollEl, 'touchcancel', endPinch);
 
 // Desktop: trackpad pinch arrives as ctrl+wheel; cmd+wheel for mouse users.
+const wheelZoom = { factor: 1, x: 0, y: 0, raf: false };
 on(scrollEl, 'wheel', (e) => {
   if (!(e.ctrlKey || e.metaKey)) return;
   e.preventDefault();
@@ -598,7 +605,22 @@ on(scrollEl, 'wheel', (e) => {
   const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
   if (!px) return;
   const factor = Math.min(1.25, Math.max(0.8, Math.exp(-px * 0.0015)));
-  setZoomAnchored(zoom * factor, e.clientX, e.clientY);
+  // WHY batched per frame: a trackpad sends 60 to 120+ of these a second, and
+  // each zoom lays the stage out again two or three times. The factors of all
+  // events in one frame multiply into ONE zoom, same total as applying them one
+  // by one, anchored on the latest pointer position. Touch pinch already does
+  // this (touchmove above).
+  wheelZoom.factor *= factor;
+  wheelZoom.x = e.clientX;
+  wheelZoom.y = e.clientY;
+  if (wheelZoom.raf) return;
+  wheelZoom.raf = true;
+  requestAnimationFrame(() => {
+    const f = wheelZoom.factor;
+    wheelZoom.factor = 1;
+    wheelZoom.raf = false;
+    setZoomAnchored(zoom * f, wheelZoom.x, wheelZoom.y);
+  });
 }, { passive: false });
 
 // Keyboard zoom: Ctrl/Cmd + = / + / - / 0, the keys every editor and browser taught.
