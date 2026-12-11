@@ -547,6 +547,47 @@ async function addImagePage(env, page, source) {
   return pdfPage;
 }
 
+// ---- locked sources: the page as a picture --------------------------------------
+//
+// THE BUG THIS EXISTS FOR (2026-12-11, Ojan's pick "Locked PDF fix"). A PDF
+// protected with the standard security handler OPENS here (PDF.js decrypts it
+// to show it) but could never be written back: pdf-lib has no decrypt path, so
+// PDFDocument.load throws and every rebuild failed. Someone who edited such a
+// file did all the work and then lost it at Unduh. That is most of the daily
+// watch's A6 (work done, a hard failure, nothing downloaded).
+//
+// THE FIX. A locked page is drawn as a PICTURE of itself, made by PDF.js on
+// the user's own device (deps.rasterizeLockedPage, injected at the browser
+// edge, v2/pdf-builder.js), and the user's objects are drawn over it exactly
+// as on any page. Same position the image export took on 2026-08-09
+// (tests/pdf-terkunci.spec.js): these are the pixels the user is already
+// looking at. We decrypt nothing; the text of a locked page is not carried
+// over, so it cannot be selected or searched in the result, and the sheet says
+// so (sheet.lockedNote).
+//
+// THE PAGE BOX. The picture is rendered UNROTATED (rotation 0) at the size of
+// the visible box (CropBox ∩ MediaBox, PDF.js's page.view — the same box
+// visibleBox() reads), and the new page is built at that size from (0,0). The
+// page's intrinsic /Rotate is then written by the ordinary rotation code in
+// buildPdfBytes, so the picture page and a copied page share one frame and
+// every annotation drawer works on it unchanged.
+//
+// Returns the new page, or null when no rasterizer was injected (node tests,
+// any caller that did not opt in) — then the old honest refusal stands.
+async function addLockedPagePicture(env, page) {
+  if (!env.rasterizeLockedPage) return null;
+  const shot = await env.rasterizeLockedPage(page.sourceId, page.sourcePageNum);
+  if (!shot || !(shot.bytes?.length > 0) || !(shot.width > 0) || !(shot.height > 0)) {
+    throw new Error('buildPdfBytes: locked page picture came back empty');
+  }
+  const fmt = sniffImageFormat(shot.bytes);
+  if (!fmt) throw new Error('buildPdfBytes: locked page picture is not PNG/JPEG');
+  const img = fmt === 'jpg' ? await env.newDoc.embedJpg(shot.bytes) : await env.newDoc.embedPng(shot.bytes);
+  const pdfPage = env.newDoc.addPage([shot.width, shot.height]);
+  pdfPage.drawImage(img, { x: 0, y: 0, width: shot.width, height: shot.height });
+  return pdfPage;
+}
+
 // ---- merge width normalisation ------------------------------------------------
 
 // Annotation coordinates live in the page's NORMALISED display frame; the
@@ -861,7 +902,11 @@ export async function buildPdfBytes(doc, deps = {}) {
     onFontFallback: deps.onFontFallback || null, // see cacheFallbackFont
     rasterizeText: deps.rasterizeText || null,   // see drawTextAsImage
     userFontBytes: deps.userFontBytes || null,   // see embedUserFont
+    rasterizeLockedPage: deps.rasterizeLockedPage || null, // see addLockedPagePicture
   };
+  // A locked source is drawn as pictures and never handed to pdf-lib's load,
+  // which would throw. Only when the browser edge gave us a way to draw it.
+  const asPicture = (source) => !!(env.rasterizeLockedPage && source?.encrypted);
   env.getFont = (family, bold, italic) => getFont(env, family, bold, italic);
 
   // WHY cache: the old exporter re-parsed the source PDF for EVERY page
@@ -897,7 +942,7 @@ export async function buildPdfBytes(doc, deps = {}) {
   const plan = buildExportPlan(doc);
   const batched = new Map(); // sourceId → Map(sourcePageNum → copied PDFPage)
   for (const { page, source } of plan) {
-    if (!source || page.isFromImage) continue;
+    if (!source || page.isFromImage || asPicture(source)) continue;
     if (!batched.has(source.id)) batched.set(source.id, new Map());
     batched.get(source.id).set(page.sourcePageNum, null);
   }
@@ -914,8 +959,14 @@ export async function buildPdfBytes(doc, deps = {}) {
     if (!source) throw new Error(`buildPdfBytes: page ${page.id} references missing source ${page.sourceId}`);
 
     let pdfPage;
+    // A picture page (an image source, or a locked source drawn as a picture)
+    // has no content stream of the source's own: no text for surgery to cut,
+    // no source annotations to flatten, no links to land.
+    const picture = page.isFromImage || asPicture(source);
     if (page.isFromImage) {
       pdfPage = await addImagePage(env, page, source);
+    } else if (asPicture(source)) {
+      pdfPage = await addLockedPagePicture(env, page);
     } else {
       const byNum = batched.get(source.id);
       let copied = byNum.get(page.sourcePageNum);
@@ -951,7 +1002,7 @@ export async function buildPdfBytes(doc, deps = {}) {
     // for the full ordering argument). Image pages can't carry text targets
     // at all — guarded (not just inert) so a future image-page shape change
     // can't accidentally feed it here.
-    const { skipCovers, skipDraw } = page.isFromImage
+    const { skipCovers, skipDraw } = picture
       ? { skipCovers: new Set(), skipDraw: new Set() }
       : await applyPageSurgery(pdfPage, PDFLib, fontkit, annotations);
 
@@ -1008,7 +1059,7 @@ export async function buildPdfBytes(doc, deps = {}) {
       // (skipCovers, skipDraw) are left out of the rects; flattening an
       // annotation there would still paint it over the new text, and only
       // cost it its interaction. See flattenPaintedAnnotations.
-      if (!page.isFromImage) {
+      if (!picture) {
         const drawn = annotations
           .filter((a) => !skipCovers.has(a.id) && !skipDraw.has(a.id))
           .map((a) => (needsScale ? scaleAnnotationGeometry(a, 1 / pageScale) : a));
