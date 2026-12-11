@@ -105,6 +105,10 @@ glyph operators (why: `decisions.md`). Two laws from that, both load-bearing:
   `tests/core/` runs headless via `npm run test:core`. `tests/fixtures/nasty/` is the corpus of real
   documents that have actually broken things — **add to it whenever a real file finds a bug.**
 - **Wild corpus: cite files as `w001`–`w154`, never by filename** — they carry real client names.
+- **Fixtures come from the PDF format's parameters first** (his ruling 2026-10-10): `tests/helpers/pdf-params.js`
+  holds the axes (page geometry, printed text) and a pairwise picker; `tests/pdf-params-*.spec.js` assert the
+  download matches the screen for every case. A new class of file bug gets an AXIS there, not only a file in
+  `nasty/`. The wild corpus is the second witness, because real files break the spec.
 
 ## Verification law
 
@@ -132,6 +136,11 @@ Permanent refusals: never attach GA4 to Ads tag `AW-17538923405` · no fabricate
 
 ## Git
 
+- **Branch + CI rules (his, 2026-11-03; seat decisions):** one branch per PR, named `feat/` `fix/` `copy/` (text or
+  data only) or `claude/` (cloud sessions). GitHub deletes the branch on merge. Work with no PR for 7 days becomes an
+  `archive/*` tag and its branch is deleted. Text/data-only PRs (`js/updates.js`, `docs/`, Markdown) skip e2e
+  (`e2e.yml` deny-list filter); `lint.yml` runs lint, `seo:check` and core on every PR. Delete remote branches with
+  `gh api -X DELETE repos/ojanlubis/pdflokal/git/refs/heads/<b>` if a plain `git push --delete` is refused by the ruleset.
 - **Branches open on his word, gated by CI.** `e2e.yml` runs the full gate on a PR (a newer push
   cancels the PR's superseded run) and once a night on `main` (01:00 WIB), NOT after every merge:
   his ruling 2026-10-01, CI "secukupnya". A bare branch push triggers nothing, and retargeting a

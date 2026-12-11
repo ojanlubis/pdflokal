@@ -39,6 +39,13 @@ async function openSheet(page) {
 }
 
 test.describe('unduh sheet — mobile', () => {
+  // The feature vote opens the moment a whole-document download completes (2026-10-06)
+  // and, being modal, would block a test that downloads twice. Marked answered here:
+  // this file is about the sheet. The vote's own timing is tests/feature-vote.spec.js.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('pdflokal_vote_done', 'voted:2'));
+  });
+
   test('opens with correct defaults and a REAL size lands on the button', async ({ page }) => {
     await openSheet(page);
     await expect(page.locator('#ds-format button.on')).toHaveAttribute('data-v', 'pdf');
@@ -62,6 +69,15 @@ test.describe('unduh sheet — mobile', () => {
 
   test('compress is HONEST: a tiny text PDF reports "sudah optimal", never grows', async ({ page }) => {
     await openSheet(page);
+    // The size the user would get WITHOUT compressing: the real "Asli" download.
+    // (This test used to assert against `window.__dsSizes`, a global nothing in
+    // the product has ever set — `if (sizes)` was always false, so "never
+    // bigger" was never checked. Audit 2026-08-17, item 5. The bytes are the
+    // oracle now, not a debug hook.)
+    const original = await downloadBytes(page, () => page.tap('#ds-cta'));
+    await expect(page.locator('#dl-sheet')).toBeHidden();
+    await page.tap('#btn-download');
+    await expect(page.locator('#dl-sheet')).toBeVisible();
     await page.tap('#ds-size [data-v="kompres"]');
     // The result lands: either savings or the honesty message.
     await expect(page.locator('#ds-size [data-v="kompres"]')).toContainText(/hemat|optimal/, { timeout: 20000 });
@@ -78,8 +94,7 @@ test.describe('unduh sheet — mobile', () => {
     });
 
     // Never bigger than the original build.
-    const sizes = await page.evaluate(() => window.__dsSizes || null);
-    if (sizes) expect(sizes.out).toBeLessThanOrEqual(sizes.base);
+    expect(buf.length).toBeLessThanOrEqual(original.buf.length);
   });
 
   test('gambar: all pages → one ZIP', async ({ page }) => {

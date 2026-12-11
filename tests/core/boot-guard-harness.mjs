@@ -51,11 +51,12 @@ export function guardOf(file) {
   return hits;
 }
 
-export function runGuard({ online = true, storage = 'ok', randomUUID = true, healedAlready = false } = {}) {
+// `store`: pass the same Map to two runs to model ONE session across them
+// (test 6: offline, then back online in the same tab).
+export function runGuard({ online = true, storage = 'ok', randomUUID = true, healedAlready = false, store = new Map() } = {}) {
   const src = guardOf('index.html')[0];
   const calls = { reloads: 0, cachesDeleted: [], unregisters: 0, beacons: [] };
   const listeners = {};
-  const store = new Map();
   if (healedAlready) store.set(MARKER, '1');
 
   const sessionStorage = storage === 'throws'
@@ -63,7 +64,9 @@ export function runGuard({ online = true, storage = 'ok', randomUUID = true, hea
     : { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
 
   const caches = {
-    keys: async () => ['pdflokal-shell-v2', 'pdflokal-shell-v3'],
+    // A complete generation of sw.js v8 beside two old shells: the heal must
+    // purge the shells and SPARE the generation (the user's offline copy).
+    keys: async () => ['pdflokal-shell-v2', 'pdflokal-gen-v8-kept', 'pdflokal-shell-v3'],
     delete: async (k) => { calls.cachesDeleted.push(k); return true; },
   };
   const navigator = {

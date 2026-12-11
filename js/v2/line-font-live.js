@@ -5,7 +5,7 @@
  * makes the Ganti Teks editor live by that decision while the user types:
  *
  *   - every candidate font is loaded into the browser from the SAME bytes the
- *     stamp will embed — the doc's own program (js/v2/app.js's loadDocFont) or
+ *     stamp will embed — the doc's own program (js/v2/doc-font-live.js's loadDocFont) or
  *     the bundled TTF in fonts/ttf/ (never the CSS woff2);
  *   - on every input the line is re-decided and the editor renders exactly
  *     that one face (render/page-view.js applyTextFont: one family, no stack,
@@ -22,11 +22,12 @@
 import { acceptLineInput, decideLineFont, faceCssFamily, faceStyle, storedDecision } from '../core/line-font.js';
 import { CLONE_FONT_URLS, isSfntFontProgram } from '../core/clone-fonts.js';
 import { applyTextFont } from '../render/page-view.js';
+import { t as tr } from '../lib/i18n.js';
 
-// TODO(copy): placeholder until Fauzan writes the note (EXCLUDE 2 — client
-// copy is his). One home, so his wording lands in exactly one place.
+// The words are the i18n key toast.charRefused (his copy, approved 2026-10-03).
+// Kept as a function: app.js hands it to onRefuse and tests read it from here.
 export function refusalNote(ch) {
-  return `Huruf "${ch}" belum bisa ditulis di PDF ini.`;
+  return tr('toast.charRefused', { ch });
 }
 
 // ---- bundled faces, loaded from the bytes the stamp embeds ---------------------
@@ -147,6 +148,7 @@ export function startLineFont({ draft, candidates, lineKey = null, onRefuse, onS
   const state = { accepted: ed.textContent, decision: null, flips: 0, composing: false };
 
   const show = (decision) => {
+    if (draft.detached) return; // the user picked the face (core/operations.js freeEdit)
     if (!decision || decision.path === 'none') return; // keep the face already shown
     if (state.decision && faceId(state.decision) !== faceId(decision)) state.flips += 1;
     state.decision = decision;
@@ -173,6 +175,7 @@ export function startLineFont({ draft, candidates, lineKey = null, onRefuse, onS
 
   const onInput = () => {
     if (state.composing) return; // IME: judge the composed text, not its pieces
+    if (draft.detached) return;  // a freed edit types like Teks: nothing is refused
     const next = ed.textContent;
     const r = acceptLineInput(state.accepted, next, live);
     if (r.text !== next) replaceText(ed, next, r.text);
@@ -186,7 +189,7 @@ export function startLineFont({ draft, candidates, lineKey = null, onRefuse, onS
   // plain insertions — composition (most phone keyboards) is not cancelable
   // and falls to the input handler above, which strips it after the fact.
   ed.addEventListener('beforeinput', (e) => {
-    if (e.inputType !== 'insertText' || !e.data || !e.cancelable) return;
+    if (e.inputType !== 'insertText' || !e.data || !e.cancelable || draft.detached) return;
     const blocked = [...e.data].filter((ch) => decideLineFont(ch, live).path === 'none');
     if (blocked.length === 0 || blocked.length !== [...e.data].length) return;
     e.preventDefault();
@@ -200,6 +203,7 @@ export function startLineFont({ draft, candidates, lineKey = null, onRefuse, onS
     // The decision for the text being committed, decided NOW (not from the
     // last input event) so a commit can never carry a stale face.
     decideNow(text) {
+      if (draft.detached) return null;
       return stored(decideLineFont(text, live));
     },
     get flips() { return state.flips; },

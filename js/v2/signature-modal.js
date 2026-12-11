@@ -1,14 +1,14 @@
 /*
- * PDFLokal — v2/signature-modal.js  (TTD: draw / upload / paraf)
+ * PDFLokal — v2/signature-modal.js  (TTD: draw / upload)
  * ============================================================================
- * Produces ONE thing: { dataUrl, width, height, subtype } handed to the app
+ * Produces ONE thing: { dataUrl, width, height } handed to the app
  * for tap-to-place. Two sources:
  *   - Gambar: SignaturePad canvas, auto-trimmed to ink bounds (an untrimmed
  *     460×180 pad placed at 150px wide looks comically small — trim first).
  *   - Upload: an image file; white background stripped to transparency by
  *     default (photos of wet-ink signatures — the dominant real-world case).
- * Paraf is the same signature type with subtype 'paraf' and a smaller default
- * placement width — zero extra branches downstream (render/export/undo).
+ * (There was once a "use as initials, smaller" checkbox; the founder ruled it
+ * useless on 2026-10-02 and it is gone, with the subtype it set.)
  */
 
 import { ensureSignaturePad } from '../core/vendor.js';
@@ -56,8 +56,8 @@ export function createSignatureModal({ modal, onReady, toast }) {
   // 2026-08-22): open() threw `Cannot set properties of null (setting
   // 'checked')` twice in production, two days AFTER the 2026-08-17 tandatangan
   // ship, one event each, and it does NOT reproduce — all 21 shipped pages were
-  // scanned in a real browser and every one has #sig-save, #sig-paraf and
-  // #sig-removebg correctly inside #sig-modal.
+  // scanned in a real browser and every one has #sig-save, the since-removed
+  // initials box and #sig-removebg correctly inside #sig-modal.
   // The explanation that fits the shape is DEPLOY SKEW: a browser holding
   // index.html cached from before the ship, then fetching the new app.js. New
   // code, old markup. STATED AS THE BEST FIT, NOT AS PROVEN — the reproduction
@@ -66,7 +66,6 @@ export function createSignatureModal({ modal, onReady, toast }) {
   // The fix is correct under EVERY candidate cause, which is why it ships
   // without the root cause being settled: a modal must not die because optional
   // chrome is absent. Missing box = feature not offered, not a dead dialog.
-  const parafCheck = modal.querySelector('#sig-paraf');
   const removeBgCheck = modal.querySelector('#sig-removebg');
   const saveCheck = modal.querySelector('#sig-save');
   const tabs = modal.querySelectorAll('.sig-tab');
@@ -92,17 +91,34 @@ export function createSignatureModal({ modal, onReady, toast }) {
   // async now: SignaturePad (11 KB) is fetched when the sheet opens, not at page
   // load. Sizing the canvas stays synchronous so the pad is never constructed
   // against a zero-size canvas if the fetch is slow.
+  // WHY a generation: the off() below only reaches a pad that EXISTS. On a first
+  // open over a slow network, Batal + reopen before the library arrived ran a
+  // second initPad while the first was still awaiting; both then built a pad on
+  // the same canvas, and the first was never off()ed (strokes drawn twice,
+  // isEmpty() asking only one of them). Only the newest init may install a pad.
+  let padGen = 0;
   async function initPad() {
+    const gen = ++padGen;
     // Detach the previous pad's pointer listeners first (review M3): each
     // SignaturePad constructor adds its own set to the SAME canvas — without
     // off(), N modal opens = N pads all drawing every stroke N× thick.
     pad?.off();
+    pad = null;
+    delete canvas.dataset.ready;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = canvas.offsetWidth * dpr;
     canvas.height = canvas.offsetHeight * dpr;
     canvas.getContext('2d').scale(dpr, dpr);
     const SignaturePad = await ensureSignaturePad();
+    if (gen !== padGen) return false; // a newer open owns the canvas now
     pad = new SignaturePad(canvas, { minWidth: 1, maxWidth: 2.4 });
+    // THE SIGNAL, not a courtesy: until this line the canvas takes NO ink (the
+    // pad's pointer listeners do not exist yet), and on the first open of a page
+    // the library is a network fetch. A stroke drawn before this point is lost
+    // without a trace, then Pakai answers "draw first" and the sheet stays up.
+    // tests/signature-save.spec.js waits on it instead of racing the fetch.
+    canvas.dataset.ready = 'true';
+    return true;
   }
   // "Ulangi" is also how a restored signature is discarded — without dropping
   // `restored` the confirm handler would hand back the stored bytes the user
@@ -152,7 +168,7 @@ export function createSignatureModal({ modal, onReady, toast }) {
     fileInput.value = '';
     acceptImageFile(f);
   });
-  removeBgCheck.addEventListener('change', renderUploadPreview);
+  removeBgCheck?.addEventListener('change', renderUploadPreview); // optional, like every checkbox ref here (deploy skew)
 
   /*
    * ---- paste (Ctrl/Cmd+V) --------------------------------------------------
@@ -277,7 +293,6 @@ export function createSignatureModal({ modal, onReady, toast }) {
       dataUrl: art.dataUrl,
       width: art.width,
       height: art.height,
-      subtype: parafCheck?.checked ? 'paraf' : null,
     });
   });
   modal.querySelector('#sig-cancel').addEventListener('click', () => modal.close());
@@ -305,7 +320,9 @@ export function createSignatureModal({ modal, onReady, toast }) {
       // Set synchronously: a stored signature means the box reads as already
       // kept, so leaving it alone keeps it and unchecking it deletes it.
       if (saveCheck) saveCheck.checked = !!saved;
-      await initPad();
+      // A superseded open (Batal + reopen during the fetch) stops here: the
+      // newer open restores the saved signature onto ITS pad.
+      if (!(await initPad())) return;
       if (!saved || !modal.open) return; // closed while the pad was fetched
       const img = await decodeImage(saved);
       // Re-check: the user may have closed the sheet or started drawing while

@@ -18,25 +18,38 @@
  * in place; structural re-syncs happen on gesture end via onChange.
  */
 
+import { revealBakedEdit } from './page-view.js';
 import { selectAnnotation, clearSelection, moveAnnotation, resizeAnnotation, updateAnnotation } from '../core/operations.js';
 import { record } from '../core/history.js';
 import { decorateSelected, undecorateSelected } from './page-view.js';
 import { annotationZIndex } from '../core/annotation-order.js';
+import { ownDelta } from '../core/annotation-geometry.js';
 
 const TAP_SLOP = 12; // px of finger movement beyond which a press is not a tap
+// The ring render/page-view.js pads a text overlay with (padding 10px, margin
+// -10px) to make it a bigger tap target. A press in the ring is aimed at the
+// space around the words, not at them.
+const TEXT_HIT_RING = 10;
 
 // ctx = {
 //   stage:      container holding .pv-page views
 //   getDoc:     () => Doc
 //   getZoom:    () => number (CSS scale on the stage)
-//   getTool:    () => 'select' | 'text' | 'whiteout' | 'signature' | 'paraf' | 'ganti'
+//   getTool:    () => 'select' | 'text' | 'whiteout' | 'signature' | 'paraf' | 'ganti' | 'gambar'
 //   history:    core history (or null to disable undo recording)
 //   onChange:   (kind, payload) => void   — 'select' | 'move' | 'resize' | 'draw'
-//   onPlace:    (tool, {pageId, x, y}) => void — tap-to-place for text/signature;
+//   onPlace:    (tool, {pageId, x, y}) => void — tap-to-place for text/signature/gambar;
 //               for 'ganti' this now fires at RELEASE (see startGanti below)
 //   onEditText: (annotationId) => void — click/tap on an already-selected text
+//   onGrabText: () => void — Teks armed, a press landed on text the person typed:
+//               the app closes the open box (its commit disarms Teks) so the
+//               press can pick the text up instead of placing a box on top
 //   onGantiSteer: ({pageId, x, y} | null) => void — live line-highlight while
 //               a Ganti Teks press/drag/hover is in flight; null clears it
+//   onDeleteTap:  (annotationId, pageId) => void — Hapus armed, tapped an object of ours
+//   onDeleteOriginal: ({pageId, x, y}) => void — Hapus armed, a TAP (release in
+//               place) that hit no annotation of ours: the PDF's own content,
+//               which the app resolves to a printed line and deletes
 // }
 export function createInteraction(ctx) {
   const { stage } = ctx;
@@ -101,6 +114,14 @@ export function createInteraction(ctx) {
   }
 
   // ---- gestures --------------------------------------------------------------
+
+  function onTextContent(e, annoEl) {
+    const r = annoEl.getBoundingClientRect?.();
+    if (!r) return true;
+    const ring = TEXT_HIT_RING * ctx.getZoom();
+    return e.clientX > r.left + ring && e.clientX < r.right - ring
+      && e.clientY > r.top + ring && e.clientY < r.bottom - ring;
+  }
 
   function startDrag(e, annoEl, page, anno, wasSelected = false) {
     const zoom = ctx.getZoom();
@@ -173,6 +194,12 @@ export function createInteraction(ctx) {
   }
 
   function onPointerDown(e) {
+    // A new press from the SAME pointer proves its old candidate's release went
+    // elsewhere: a mouse has no implicit capture, so a press released over the
+    // gutter or toolbar never reached the stage. Kept, the stale candidate
+    // swallowed this press and its release then fired the OLD tap (with Hapus,
+    // deleting a printed line, even after a tool switch).
+    if (tapCandidate && tapCandidate.pointerId === e.pointerId) tapCandidate = null;
     if (gesture || tapCandidate) return;    // one gesture at a time
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
     const doc = ctx.getDoc();
@@ -180,7 +207,7 @@ export function createInteraction(ctx) {
     const isTouch = e.pointerType !== 'mouse';
 
     const handleEl = e.target.closest?.('.pv-handle');
-    const annoEl = e.target.closest?.('.pv-anno');
+    let annoEl = e.target.closest?.('.pv-anno');
     const pageView = e.target.closest?.('.pv-page');
     if (!pageView) return;
     const pageId = pageView.dataset.pageId;
@@ -195,6 +222,24 @@ export function createInteraction(ctx) {
         startResize(e, selectedEl, found.page, found.anno);
         return;
       }
+    }
+
+    // WHY Teks does not beat text the person typed: with Teks armed (it stays
+    // armed while a box is open, and after a tap-away opens the next one) a
+    // press on the text just written placed a NEW empty box on top of it, so
+    // the text could not be moved (feedback 100369, 100463). Tip-Ex covers and
+    // signatures still lose to an armed Teks (rule 2 below); only a text
+    // object we own, not a Ganti replacement (those carry replaceCoverId and
+    // are the page's own words), is picked up.
+    const hitAnno = annoEl ? page.annotations.find((a) => a.id === annoEl.dataset.annoId) : null;
+    // Only a press ON the words: a tap just below or beside a line (the ring
+    // above) is the next line or the next blank, and still places a box.
+    const grabsOwnText = tool === 'text' && hitAnno?.type === 'text' && !hitAnno.replaceCoverId
+      && onTextContent(e, annoEl);
+    if (grabsOwnText && ctx.onGrabText) {
+      ctx.onGrabText();
+      // Closing the open box re-syncs the overlay, which replaces this element.
+      annoEl = pageView.querySelector?.(`[data-anno-id="${hitAnno.id}"]`) || annoEl;
     }
 
     // 2) An ARMED tool beats annotation hits — so Tip-Ex can cover a spot and
@@ -213,7 +258,7 @@ export function createInteraction(ctx) {
       startGanti(e, pageView, page);
       return;
     }
-    if (tool === 'text' || tool === 'signature' || tool === 'paraf') {
+    if ((tool === 'text' && !grabsOwnText) || tool === 'signature' || tool === 'paraf' || tool === 'gambar') {
       // WHY preventDefault: onPlace may create + focus an inline editor NOW.
       // Canceling pointerdown suppresses the compatibility mousedown that
       // would otherwise fire right after and BLUR it (mouse only — touch
@@ -229,6 +274,17 @@ export function createInteraction(ctx) {
       const anno = page.annotations.find((a) => a.id === annoEl.dataset.annoId);
       if (anno) {
         if (tool === 'delete') {
+          // A cover that CARRIES SURGERY INTENT (a deleted or edited printed line)
+          // is the PDF's own text, not an object the person added: a tap on it
+          // goes the way a tap on the printed line itself goes. Before the page
+          // is baked (and always when the bake declined) that cover is a real DOM
+          // element, and a double-tap on Hapus would otherwise land its second
+          // tap here and take the first one back, with the screen and the model
+          // then disagreeing about whether the line is gone.
+          if (anno.type === 'whiteout' && anno.replaceTargets?.length) {
+            tapCandidate = { pointerId: e.pointerId, annoId: null, annoEl: null, x: e.clientX, y: e.clientY, pageView, pageId, deleteOriginal: true };
+            return;
+          }
           e.preventDefault();
           ctx.onDeleteTap?.(anno.id, page.id);
           return;
@@ -264,6 +320,22 @@ export function createInteraction(ctx) {
       }
     }
 
+    // 3b) HAPUS ARMED, NOTHING OF OURS UNDER THE FINGER. The press was aimed at
+    //    the PDF's own content (or blank paper). Before 2026-10-02 this fell
+    //    through to step 4 and did nothing at all: `tool === 'delete'` was only
+    //    ever checked inside the annotation-hit branch above, so delete-mode
+    //    stayed lit in silence, which the rail read as 17% (phone) / 24% (desktop)
+    //    of Hapus sessions completing. Founder ruling: deleting printed text is
+    //    "naturally what they want", so the tap goes to the app, which resolves it
+    //    to a line. RELEASE-commit on every pointer type, camera-first like step 4
+    //    and Ganti: a drag is the camera and must not delete anything. No
+    //    preventDefault and no capture, so a scroll can still take the gesture
+    //    (pointercancel clears the candidate).
+    if (tool === 'delete') {
+      tapCandidate = { pointerId: e.pointerId, annoId: null, annoEl: null, x: e.clientX, y: e.clientY, pageView, pageId, deleteOriginal: true };
+      return;
+    }
+
     // 4) Empty page, Pilih tool: same release-commit rule — a tap deselects,
     //    a drag is the camera. (Mouse deselects on press, as ever.)
     if (!isTouch) setSelected(null, null);
@@ -295,6 +367,10 @@ export function createInteraction(ctx) {
       if (!gesture.moved && (dx || dy)) {
         gesture.moved = true;
         if (ctx.history) record(ctx.history, doc);   // one undo step per gesture
+        // A baked Edit's grab handle is invisible (render/page-view.js
+        // bakedEditHandle): the words are in the page image. The moment it
+        // moves it is freed, so its words travel with the finger from here.
+        revealBakedEdit(gesture.annoEl);
       }
       if (!gesture.moved) return;
       // Through the single mutation path (clamps to page), then surgical DOM.
@@ -311,15 +387,20 @@ export function createInteraction(ctx) {
         if (ctx.history) record(ctx.history, doc);
       }
       if (!gesture.moved) return;
+      // The handle sits on the object's OWN bottom-right corner, which a page
+      // turn moved (render/page-view.js applyTurn): read the drag in the
+      // object's own frame, or dragging a turned signature's handle outward
+      // shrinks it. Unturned this is (dx, dy) unchanged.
+      const own = ownDelta(gesture.anno, dx, dy);
       if (gesture.anno.type === 'text') {
         // Text resize = fontSize scaling (no width/height on text annos).
-        const factor = Math.max(0.2, (gesture.baseElW + dx) / gesture.baseElW);
+        const factor = Math.max(0.2, (gesture.baseElW + own.x) / gesture.baseElW);
         const fontSize = Math.min(120, Math.max(1, Math.round(gesture.baseFontSize * factor)));
         updateAnnotation(doc, gesture.anno.id, { fontSize });
         gesture.annoEl.style.fontSize = fontSize + 'px'; // longhand beats the shorthand
       } else {
-        const w = gesture.baseW + dx;
-        const h = gesture.aspect ? w / gesture.aspect : gesture.baseH + dy;
+        const w = gesture.baseW + own.x;
+        const h = gesture.aspect ? w / gesture.aspect : gesture.baseH + own.y;
         const a = resizeAnnotation(doc, gesture.anno.id, { width: w, height: h });
         if (a) {
           gesture.annoEl.style.width = a.width + 'px';
@@ -370,6 +451,11 @@ export function createInteraction(ctx) {
       const isTap = e.type === 'pointerup' &&
         Math.hypot(e.clientX - tc.x, e.clientY - tc.y) < TAP_SLOP;
       if (!isTap) return;
+      if (tc.deleteOriginal) {
+        const p = toPage(e, tc.pageView);
+        ctx.onDeleteOriginal?.({ pageId: tc.pageId, x: p.x, y: p.y });
+        return;
+      }
       if (tc.annoId) {
         const doc = ctx.getDoc();
         const found = findAnno(doc, tc.annoId);

@@ -106,7 +106,10 @@ test.describe('scan dead end', () => {
     expect(offers[0].props).toEqual({ action: 'shown', tool: 'none' });
   });
 
-  for (const [btn, toolId, name] of [['#so-tipex', 'tipex', 'tipex'], ['#so-teks', 'teks', 'teks']]) {
+  // toolId is the DOM's data-tool id, name the rail's word. Asserting the id
+  // alone once passed while the offer armed 'tipex', a tool that does not exist:
+  // the lit toolbar button below is the behaviour.
+  for (const [btn, toolId, name] of [['#so-tipex', 'whiteout', 'tipex'], ['#so-teks', 'text', 'teks']]) {
     test(`taking the ${name} route ARMS the tool and reports accepted exactly once`, async ({ page }) => {
       await hitTheWall(page);
       await page.click(btn);
@@ -114,6 +117,7 @@ test.describe('scan dead end', () => {
 
       // `accepted` means the tool actually armed, not that a button was pressed.
       expect(await page.evaluate(() => window.v2.getTool())).toBe(toolId);
+      await expect(page.locator(`#toolbar .tool[data-tool="${toolId}"]`)).toHaveClass(/active/);
 
       // EXACTLY ONE outcome. The close handler fires on button-driven closes too,
       // so without the resolved guard this would report accepted AND dismissed —
@@ -133,6 +137,37 @@ test.describe('scan dead end', () => {
     expect(outcomes[0].props).toEqual({ action: 'dismissed', tool: 'none' });
   });
 
+  // Mixpanel replays 2026-10-28: after "Nanti aja" the sheet came back on EVERY
+  // tap of the page (5 times in 30 s in one session) and people left. A
+  // dismissal now holds for that page until the user re-arms Edit from the
+  // toolbar; a tap in between gets the one-line toast instead.
+  test('after a dismissal, tapping the same page again shows a toast, not the sheet', async ({ page }) => {
+    await hitTheWall(page);
+    await page.click('#so-dismiss');
+    await expect(page.locator('#scan-offer')).toBeHidden();
+    await outcomesAfter(page, 1);
+
+    const pt = await visiblePagePoint(page);
+    await page.mouse.click(pt.x, pt.y);
+    // Known-positive: the second tap reached the router (its toast is the router's answer).
+    await expect(page.locator('#toast')).toContainText(/scan/i);
+    await expect(page.locator('#scan-offer')).toBeHidden();
+    expect((await scanOffers(page)).filter((e) => e.props.action === 'shown')).toHaveLength(1);
+  });
+
+  test('re-arming Edit from the toolbar brings the offer back once', async ({ page }) => {
+    await hitTheWall(page);
+    await page.click('#so-dismiss');
+    await expect(page.locator('#scan-offer')).toBeHidden();
+
+    await page.click('[data-tool="ganti"]'); // lit, so this disarms (on-off law)
+    await page.waitForFunction(() => window.v2?.getTool() === 'select');
+    await armGanti(page);
+    const pt = await visiblePagePoint(page);
+    await page.mouse.click(pt.x, pt.y);
+    await expect(page.locator('#scan-offer')).toBeVisible();
+  });
+
   test('Escape counts as a dismissal — closing without choosing is a rejection', async ({ page }) => {
     await hitTheWall(page);
     await page.keyboard.press('Escape');
@@ -150,6 +185,14 @@ test.describe('scan dead end', () => {
     await armGanti(page);
     const pt = await visiblePagePoint(page);
     await page.mouse.click(pt.x, pt.y);
+
+    // Known-positive first: the tap's own ganti_tap event reached the rail, so the
+    // router has run and the capture shim is live. Catches: a tap that never routed
+    // (or a dead rail), under which "no scan_offer" passed for free.
+    await expect
+      .poll(async () => (await railEvents(page)).filter((e) => e.event === 'ganti_tap').length,
+        { message: 'the tap never reached the router/rail, so the absence below would prove nothing' })
+      .toBeGreaterThan(0);
 
     await expect(page.locator('#scan-offer')).toBeHidden();
     expect(await scanOffers(page)).toEqual([]);

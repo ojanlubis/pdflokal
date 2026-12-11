@@ -16,6 +16,11 @@
  *                       already bucketed/counted upstream, never a raw
  *                       unbounded magnitude. (No v1 event uses this yet; kept
  *                       for schema completeness per spec §2's type list.)
+ *   - { set, max }   → a SET of enum members: an array of at most `max` DISTINCT
+ *                       strings, each one of `set`. Added 2026-10-02 for the
+ *                       feature vote (a person picks up to 3 of 14 ids). Still
+ *                       no free string: every member is an enum value, so the
+ *                       boundary law holds.
  *   - 'duration'     → finite integer ms, 0 <= v <= 600000, a multiple of 10.
  *                       Callers should always produce this via
  *                       durationBucket() below rather than hand-rolling a
@@ -34,6 +39,8 @@
  * verbatim existing constant, since the match step itself has no named
  * reason in the code today, only a matched:boolean.
  */
+
+import { FEATURE_IDS, MAX_VOTES } from './features.js';
 
 // ---- shared enum/bucket vocab (reused by more than one event) -----------------
 const PAGES_BUCKET = ['1', '2-5', '6-20', '21+'];
@@ -90,6 +97,8 @@ const INTENT = ['gabung', 'split', 'halaman', 'kompres', 'ttd', 'paraf', 'teks',
 const EXPORT_FORMAT = ['pdf', 'png', 'jpg'];
 const EXPORT_SIZE = ['asli', 'kompres', 'sedang', 'kecil'];
 const PAGES_SCOPE = ['all', 'some'];
+// zoomBucket()'s five-plus-one outputs, percent of 1:1. Keep in lockstep with it.
+const ZOOM_BUCKET = ['<60', '60-99', '100-149', '150-199', '200-249', '250+'];
 
 // WHICH KIND of character a standard font refused (failure.class, 2026-08-09).
 // core/text-encode.js's own header already names the two populations that
@@ -120,6 +129,37 @@ export function pagesBucket(n) {
   if (v <= 5) return '2-5';
   if (v <= 20) return '6-20';
   return '21+';
+}
+
+// How many documents the saved list held when it was opened (specs/spec-simpan-editan.md).
+// '0' exists on purpose: an EMPTY list opened is a finding (someone looked for
+// their work and it was not there), and collapsing it into '1-3' would hide it.
+const SAVED_COUNT_BUCKET = ['0', '1-3', '4-9', '10+'];
+export function savedCountBucket(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v <= 0) return '0';
+  if (v <= 3) return '1-3';
+  if (v <= 9) return '4-9';
+  return '10+';
+}
+
+// zoom (a multiplier, up to 3; the floor is 0.3 or lower for a page wider than
+// the screen at 0.3, js/core/zoom.js, since 2026-10-11) → a percent bucket.
+// Cuts are placed against the MEASURED opening zooms of 913eb38 (desktop fit-
+// width: 2.38 at 1512px, 1.59 at 1040px; touch path: ~1.0 tablet, ~0.65 phone),
+// so each of those openings lands in its OWN bucket and "left it where it
+// opened" is distinguishable from "moved one bucket". Rounded to a whole percent
+// before comparing: the buttons step by 0.25 from an arbitrary opening value, so
+// a raw float compared against 0.6 or 2.5 would split across a cut by rounding
+// dust. A non-number collapses to the smallest bucket, like pagesBucket().
+export function zoomBucket(z) {
+  const pct = Math.round(Number(z) * 100);
+  if (!Number.isFinite(pct) || pct < 60) return '<60';
+  if (pct < 100) return '60-99';
+  if (pct < 150) return '100-149';
+  if (pct < 200) return '150-199';
+  if (pct < 250) return '200-249';
+  return '250+';
 }
 
 // raw intent (a real INTENT key, null, or user-controlled ?buat= garbage) → a
@@ -374,9 +414,40 @@ export const SCHEMA = {
   // Deliberately NOT emitted for the on-off disarm tap or for any internal
   // setTool('select') — there are ~10 of those per edit and they are the
   // editor talking to itself, not a user reaching for anything.
+  //
+  // 'extract' (2026-10-02) is the Ekstrak button in the Halaman sheet: the
+  // split / "pisah PDF" job. It is an INTENT-side action, like 'arm': it fires on
+  // the tap, whether or not a file results (the file itself is `extract_export`
+  // below). Until now the rail saw nothing of split at all — the only trace was
+  // GA4's editor_action/split, and GA4 is ad-blocked wholesale for a large share
+  // of Indonesian users. It is NOT a document edit, so it stays out of app.js's
+  // COMMIT_ACTIONS (the bug-report prompt must not fire on it).
+  //
+  // 'original_delete' / 'original_miss' (hapus only, 2026-10-02) are the PDF's OWN
+  // text under Hapus. Founder ruling: a tap on printed text with Hapus armed
+  // deletes that line. They are NOT 'delete': that action has always meant "an
+  // object the person added was removed", and keeping the two apart is what lets
+  // the rail say how much Hapus use is on the document's own words versus the
+  // person's own additions. 'original_delete' is an OUTCOME (a line was removed,
+  // or a replacement's text taken off it); 'original_miss' is the tap that found
+  // nothing printed to delete (paper, an image, a drawing, a scan nobody
+  // recognised): the count of what people reach for that Hapus still cannot
+  // remove. Additive: a cached client never sends either.
+  //
+  // 'gambar' (tool) with 'arm' and 'image' / 'image_paste' (2026-10-23): the
+  // insert-a-picture tool. 'arm' is the toolbar press; 'image' is a picture
+  // placed by the tap that follows the picker; 'image_paste' is one placed by
+  // Ctrl/Cmd+V; 'image_drop' (2026-11-12) one dropped from the desktop onto
+  // the page (the drop asks: on the page, or a new page). Outcomes apart, so the rail can tell the tool from the
+  // keyboard path; arm-minus-image is the picker/tap drop-off. CONTENT-BLIND:
+  // no file name, size, type or pixels travel. Enum ADDITIONS only: a cached
+  // client never sends them and every old value still validates.
   tool_use: {
-    tool: ['select', 'teks', 'tipex', 'ganti', 'ttd', 'hapus', 'halaman', 'gabung'],
-    action: ['select', 'whiteout', 'text', 'text_inline', 'signature', 'paraf', 'delete', 'pages_open', 'merge', 'arm', 'sig_modal_open'],
+    tool: ['select', 'teks', 'tipex', 'ganti', 'ttd', 'hapus', 'halaman', 'gabung', 'gambar'],
+    // 'even_widths' / 'restore_widths' (2026-11-03, tool 'halaman'): Samakan lebar
+    // and its Kembalikan (js/v2/even-widths.js), from the open offer, Kelola
+    // Halaman or the toast. ENUM ADDITION ONLY.
+    action: ['select', 'whiteout', 'text', 'text_inline', 'signature', 'paraf', 'delete', 'pages_open', 'merge', 'arm', 'sig_modal_open', 'extract', 'original_delete', 'original_miss', 'image', 'image_paste', 'image_drop', 'even_widths', 'restore_widths', 'user_font'],
   },
   // THE OTHER HALF OF THE SAME BLIND SPOT (2026-09-10). `export` fires when a
   // file is actually produced, and `failure`/stage:export fires when the build
@@ -408,6 +479,81 @@ export const SCHEMA = {
     format: EXPORT_FORMAT,
     size: EXPORT_SIZE,
     pages_scope: PAGES_SCOPE,
+  },
+
+  // THE FILE EKSTRAK PRODUCES (2026-10-02). Export-shaped, and DELIBERATELY NOT an
+  // `export` event: `export` is the Unduh sheet's, it is counted by
+  // api/routine.js (sessions that exported) and api/cron/watch.js (export volume),
+  // and its pairing with `export_intent` is how abandonment is read. Ekstrak has
+  // no sheet and no intent step, so folding it into `export` would raise every one
+  // of those numbers and break that pairing without any code that reads `export`
+  // having changed. A new name leaves all of it alone.
+  //   duration:    tap to bytes-in-hand, same clock as export.duration
+  //   pages:       how many pages were taken out (bucketed, never a count)
+  //   pages_scope: 'all' when the selection was the whole document (an Ekstrak
+  //                that is really a plain copy), else 'some'
+  extract_export: {
+    duration: 'duration',
+    pages: PAGES_BUCKET,
+    pages_scope: PAGES_SCOPE,
+  },
+  // THE SHEET CLOSED (2026-10-02) — the other end of `export_intent`. Opened and
+  // left was 566 of 1779 editing sessions (see export_intent) and the rail could
+  // not say whether the person gave up waiting or closed it by accident.
+  //   how:       what closed it. 'x' the close button · 'backdrop' a tap outside
+  //              · 'escape' anything that fires the dialog's `cancel` (the Esc
+  //              key; possibly the Android back gesture on browsers that route it
+  //              as a close request) · 'export' it closed itself after a
+  //              download · 'other' a close nothing in the sheet marked, which is
+  //              at minimum app.js's wireDialogHistory popstate path. WHICH of
+  //              'escape' / 'other' the Android back actually lands in is
+  //              UNMEASURED (it needs a real device); do not read either bucket
+  //              as "back" until someone has pressed it.
+  //   built:     did the big button have bytes to hand over at that instant? The
+  //              PDF path means the selected size's bytes (compressed when Kompres
+  //              is chosen), the image path means the built PDF or the locked-PDF
+  //              fallback. false + a short waited_ms is "closed before the build
+  //              could finish"; true + a short waited_ms is "looked and left".
+  //   waited_ms: how long the sheet was open, via durationBucket (10 ms steps,
+  //              capped at 10 minutes).
+  // Fires for EVERY close including 'export', so export_intent and
+  // export_sheet_close counts should match; a gap is a sheet that never closed
+  // (tab killed with it open).
+  export_sheet_close: {
+    how: ['x', 'backdrop', 'escape', 'export', 'other'],
+    built: 'bool',
+    waited_ms: 'duration',
+  },
+  // THE +/- BUTTONS (2026-10-02), so the fit-width opening of 913eb38 can be
+  // judged: it was ruled on one screenshot and nothing measures whether people
+  // then fight it. `dir` is the button; `level` is the zoom BEFORE the press —
+  // the view the person was looking at when they decided it was wrong, which is
+  // the question (pressing − from 2.38 says "too big", pressing + from 1.0 says
+  // "too small"). `device` is here for export_intent's reason: the fit-width
+  // default is desktop only, so desktop and touch must be separable. Buttons
+  // only: pinch and ctrl+wheel are streams of dozens of events per gesture, a
+  // different sampling problem, and not what that commit's question was about.
+  // Fires even at the clamp (pressing + at 300%): wanting more than the ceiling
+  // is a signal too.
+  zoom_tap: {
+    dir: ['in', 'out'],
+    level: ZOOM_BUCKET,
+    device: DEVICE,
+  },
+
+  // THE MERGE GUARD'S "THE OPEN DOCUMENT IS THE PROBLEM" BRANCH (2026-10-02).
+  // js/v2/app.js declines to add any file to a document pdf-lib cannot rebuild
+  // (a merge always rebuilds, so adding would only move the failure to Unduh).
+  // The NEW file in that moment would have opened fine, so reporting it as
+  // failure{import, corrupt, blocked:true} would widen what that triple means
+  // (a file that could not be opened) and inflate the import-corrupt count with
+  // files that were never at fault. A separate event keeps both numbers honest.
+  // `reason` is a closed enum with one value today; more guard branches would add
+  // values (additions are the safe direction). `pages` is the OPEN document's
+  // size, bucketed, as every pages prop here: it says how much work was in play.
+  merge_blocked: {
+    reason: ['open_unrebuildable'],
+    pages: PAGES_BUCKET,
   },
 
   // ---- ladder (Rung A–D) — schema-complete now, call sites land on the ladder branch ----
@@ -456,6 +602,13 @@ export const SCHEMA = {
   // -> tool_use), which per-event timestamps now make answerable. Events record
   // what happened; joins answer why. Overloading one enum value with two
   // meanings is how `matched:true` came to mean two things.
+  // even_offer (2026-11-03): the once-per-document "Samakan lebar" ask when a
+  // single file opens with mixed page widths (js/v2/even-widths.js). Exactly one
+  // outcome per showing, the scan offer's own rule; Esc and the backdrop are
+  // dismissals.
+  even_offer: {
+    action: ['shown', 'accepted', 'dismissed'],
+  },
   scan_offer: {
     action: ['shown', 'accepted', 'dismissed'],
     // 'ocr' (added 2026-08-23, rung S2): the offer's fourth option — recognise
@@ -490,7 +643,10 @@ export const SCHEMA = {
     hit: 'bool',
   },
   ganti_commit: {
-    outcome: ['commit', 'cancel', 'noop'],
+    // 'delete' (2026-10-02): the line's text was cleared and committed, which now
+    // removes the line (it used to cancel, i.e. 'cancel'). Additive: an old client
+    // never sends it, and an old row's meaning is untouched.
+    outcome: ['commit', 'cancel', 'noop', 'delete'],
     font_path: ['doc-font', 'twin'],
   },
   // matched/reason describe ONLY the Rung B match/cut step (text-walk.js's
@@ -513,9 +669,15 @@ export const SCHEMA = {
   // an existing bucket — burying a new signal inside one is exactly how
   // weight_ratio 1.28999 got quantized into 'near-parity' the same morning. A bucket that can't
   // express the finding is how the finding gets lost.
+  //
+  // 'unreached' (added 2026-11-03, field reports 100500/100504): something the
+  // cut cannot reach (a Form XObject, an annotation's appearance stream) paints
+  // text inside the line, so the edit declined before cutting (matched:false,
+  // cover kept). Before it, those edits were cut, stamped and reported 'clean'
+  // while the other painter's copy of the old words stayed under the new ones.
   surgery: {
     matched: 'bool',
-    reason: ['clean', 'residual', 'no-match'],
+    reason: ['clean', 'residual', 'no-match', 'unreached'],
   },
   // path/reason describe the Rung C STAMP step (core/stamp.js, rebuilt
   // 2026-07-22 per spec-edit-rebuild-composite.md — Path B, founder-ruled):
@@ -546,6 +708,9 @@ export const SCHEMA = {
     reason: [
       'clean', 'unsupported-font', 'mixed-fonts', 'multiline', 'empty',
       'missing-glyph', 'clone-unavailable',
+      // 'detached' (2026-11-27, additive): the user moved or restyled the edit,
+      // so it is drawn as Teks by choice (core/operations.js freeEdit).
+      'detached',
     ],
     // style_source/glyph_shortfall (Increment B, core/stamp.js's
     // resolveStampFont): style_source names which ladder rung decided the
@@ -789,6 +954,34 @@ export const SCHEMA = {
     blocked: 'bool',
   },
   // spec-edit-fidelity-instrumentation.md Increment C: the visual oracle —
+  // THE FEATURE VOTE (2026-10-02, founder ruling: users vote on planned
+  // features, release order follows the vote). `features` are ids from the ONE
+  // list in core/features.js (never labels, so rewording a checkbox changes no
+  // stored data), at most MAX_VOTES, distinct. `has_text` says only THAT the
+  // person also wrote an idea; the idea itself goes through api/feedback.js,
+  // never this rail. api/votes.js counts these rows, one vote per feature per
+  // visitor (the latest vote of each visitor wins), so a re-send is harmless.
+  //
+  // `round` (2026-10-23, round 2 of the vote): which round the ballot was cast in.
+  // OPTIONAL (OPTIONAL_PROPS below), so a cached client from before it existed still
+  // lands its event; only the new client sends it. An int, never a label.
+  feature_vote: {
+    features: { set: FEATURE_IDS, max: MAX_VOTES },
+    has_text: 'bool',
+    round: 'int',
+  },
+
+  // THE QR PAGE (/qr, js/qr.js): the person took the code away. 'download' is the
+  // PNG, 'copy' the image to the clipboard; each fires on the tap, before the
+  // browser says whether it worked (the source site counted taps the same way).
+  // Content-blind by the only possible construction: an enum of two verbs. The
+  // link that was typed, and the code made from it, never ride this rail, and the
+  // page's own last paragraph promises exactly that. ADDITIVE: no existing event
+  // or prop changes, and a cached client simply never sends it.
+  qr_use: {
+    action: ['download', 'copy'],
+  },
+
   // core/visual-oracle.js's compareRegions() on the edited line's own region,
   // pristine (the rebake's PREVIOUS raster) vs stamped (the raster it just
   // produced). A separate event from commit_paint (not new fields riding on
@@ -815,10 +1008,34 @@ export const SCHEMA = {
     // exact defect again.
     ink_ratio: RATIO_BUCKET,
   },
+
+  // ---- "Simpan editan" (2026-10-06, specs/spec-simpan-editan.md) — ALL ADDITIVE ----
+  // Content-blind like everything here: no file name, no content, no ids. A saved
+  // document is the user's; the rail learns only THAT the feature was used.
+  //   save_manual:      the File-menu "Simpan editan" succeeded. `update` is a
+  //                     second save of the same open document (an existing entry
+  //                     rewritten), as against a new entry. Failures are NOT an
+  //                     event: the user is told, and the number would only say
+  //                     the browser's storage was full.
+  //   autosave_restore: the reopen dialog on the homepage. offered = shown,
+  //                     accepted = "reopen", declined = closed any other way. The
+  //                     ratio accepted/offered is the whole question the dialog
+  //                     exists to answer (it also announces the feature).
+  //   saved_list_open:  the saved list was opened (from the File menu or from the
+  //                     dialog); `entries` is how many it held.
+  save_manual: { pages: PAGES_BUCKET, update: 'bool' },
+  autosave_restore: { action: ['offered', 'accepted', 'declined'] },
+  saved_list_open: { entries: SAVED_COUNT_BUCKET },
 };
 
 function validateProp(descriptor, value) {
   if (Array.isArray(descriptor)) return typeof value === 'string' && descriptor.includes(value);
+  if (descriptor && typeof descriptor === 'object' && Array.isArray(descriptor.set)) {
+    return Array.isArray(value)
+      && value.length <= descriptor.max
+      && new Set(value).size === value.length
+      && value.every((v) => typeof v === 'string' && descriptor.set.includes(v));
+  }
   if (descriptor === 'bool') return typeof value === 'boolean';
   if (descriptor === 'int') return Number.isInteger(value) && value >= 0;
   if (descriptor === 'duration') {
@@ -840,30 +1057,45 @@ function validateProp(descriptor, value) {
 export const OPTIONAL_PROPS = {
   insert: new Set(['decision', 'decided_live', 'flips', 'block_lines', 'reflowed']),
   block_edit: new Set(['decline_reason']),
+  feature_vote: new Set(['round']),
 };
 
-// Pure, no I/O. {ok:true, clean} | {ok:false}. Strict on every axis the spec
-// calls out: unknown event, unknown prop, missing required prop, enum value
-// outside the list, and wrong type all fail the WHOLE event (never a partial
-// pass) — a bad call site should be loud, not silently half-recorded.
+// Pure, no I/O. {ok:true, clean} | {ok:false, reason, prop?}. Strict on every
+// axis the spec calls out: unknown event, unknown prop, missing required prop,
+// enum value outside the list, and wrong type all fail the WHOLE event (never a
+// partial pass) — a bad call site should be loud, not silently half-recorded.
+//
+// `reason` (added 2026-10-02, ADDITIVE: every caller reads only .ok/.clean, and
+// no verdict changed) says WHICH axis failed, so api/t.js can COUNT what it
+// discards instead of only what it keeps (TODO "telemetry rejection counter").
+// Closed set, REJECT_REASONS below. unknown_prop and missing_prop are almost
+// always version skew (a cached client older or newer than the schema);
+// bad_value and unknown_event are almost always our own bug.
+// `prop` is set only for missing_prop and bad_value, and it is then a key OF
+// THE SCHEMA (declared by us), never a name the caller sent: the sender
+// controls an unknown prop's name, so that one is deliberately not reported.
+export const REJECT_REASONS = Object.freeze(['unknown_event', 'unknown_prop', 'missing_prop', 'bad_value']);
+
 export function validateEvent(name, props) {
-  const shape = SCHEMA[name];
-  if (!shape) return { ok: false };
+  // Own keys only: SCHEMA is a plain object, and 'constructor' or '__proto__' would
+  // otherwise resolve through Object.prototype and validate (tests/core/telemetry-proto-keys).
+  const shape = Object.hasOwn(SCHEMA, name) ? SCHEMA[name] : null;
+  if (!shape) return { ok: false, reason: 'unknown_event' };
 
   const src = props && typeof props === 'object' && !Array.isArray(props) ? props : {};
   const declaredKeys = Object.keys(shape);
 
   for (const key of Object.keys(src)) {
-    if (!(key in shape)) return { ok: false }; // unknown prop
+    if (!Object.hasOwn(shape, key)) return { ok: false, reason: 'unknown_prop' }; // unknown prop
   }
 
   const clean = {};
   for (const key of declaredKeys) {
     if (!(key in src)) {
       if (OPTIONAL_PROPS[name]?.has(key)) continue; // optional and absent: fine
-      return { ok: false }; // missing a required prop
+      return { ok: false, reason: 'missing_prop', prop: key }; // missing a required prop
     }
-    if (!validateProp(shape[key], src[key])) return { ok: false }; // wrong type / bad enum
+    if (!validateProp(shape[key], src[key])) return { ok: false, reason: 'bad_value', prop: key }; // wrong type / bad enum
     clean[key] = src[key];
   }
   return { ok: true, clean };

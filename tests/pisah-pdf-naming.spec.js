@@ -17,9 +17,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
 
 test.describe('Pisah PDF — one name, everywhere', () => {
-  test('homepage: the tool card under "Lihat semua alat" reads "Pisah PDF"', async ({ page }) => {
+  test('homepage: the tool card reads "Pisah PDF"', async ({ page }) => {
     await page.goto('/');
-    await page.click('#ld-lihat'); // the accordion the split card lives behind
+    // In the second row, in view without the accordion (2026-12-11).
     const card = page.locator('.ld-card[data-intent="split"]');
     await expect(card).toBeVisible();
     await expect(card.locator('b')).toHaveText('Pisah PDF');

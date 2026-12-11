@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 
 import {
   SCHEMA, validateEvent, pagesBucket, durationBucket, intentValue, ratioBucket, inkRatioBucket,
-  ocrLinesBucket,
+  ocrLinesBucket, zoomBucket, savedCountBucket,
 } from '../../js/core/telemetry-schema.js';
 
 // A minimal, schema-valid props object for each event — used to prove every
@@ -40,10 +40,16 @@ const VALID_PROPS = {
   },
   // scan_offer — the scan dead end's affordance (2026-07-28).
   scan_offer: { action: 'shown', tool: 'none' },
+  // even_offer — the Samakan lebar ask (2026-11-03).
+  even_offer: { action: 'shown' },
   // ocr_run — one recognition pass over one page (2026-08-23, rung S2).
   // `lines` uses OCR_LINES_BUCKET, which has a '0' the page bucket does not:
   // "recognised nothing" is the outcome this event exists to be able to see.
   ocr_run: { lines: '6-20', duration: 1200, engine_cached: false },
+  // "Simpan editan" (2026-10-06): additive, content-blind.
+  save_manual: { pages: '2-5', update: false },
+  autosave_restore: { action: 'offered' },
+  saved_list_open: { entries: '1-3' },
   ganti_tap: { hit: true },
   ganti_commit: { outcome: 'commit', font_path: 'doc-font' },
   surgery: { matched: true, reason: 'clean' },
@@ -78,6 +84,15 @@ const VALID_PROPS = {
   boot_failure: { kind: 'missing-export', action: 'heal' },
   // failure_cause (2026-09-06): the two enums failureCause() can return.
   failure_cause: { stage: 'export', name: 'TypeError', hint: 'undefined-prop' },
+  // 2026-10-02, the three gaps (split/Ekstrak, the sheet's close, the +/- buttons).
+  extract_export: { duration: 450, pages: '2-5', pages_scope: 'some' },
+  export_sheet_close: { how: 'x', built: false, waited_ms: 1200 },
+  zoom_tap: { dir: 'out', level: '200-249', device: 'desktop' },
+  merge_blocked: { reason: 'open_unrebuildable', pages: '2-5' },
+  // 2026-10-02, the feature vote (js/core/features.js): ids only, never labels.
+  feature_vote: { features: ['pdf-word', 'watermark'], has_text: true },
+  // 2026-10-23, the /qr page (js/qr.js): which verb took the code away, never the link.
+  qr_use: { action: 'download' },
 };
 
 test('every SCHEMA event has a VALID_PROPS fixture (test coverage stays complete as events are added)', () => {
@@ -173,12 +188,20 @@ test("surgery.reason carries 'residual' — the rail can now see an incomplete c
   // Every declared value still validates, so adding one didn't narrow the rest.
   // 'untrustworthy-run' left this list 2026-08-09 — runSurgery could never emit
   // it, so looping over it proved only that the schema agreed with itself.
-  for (const reason of ['clean', 'residual', 'no-match']) {
+  for (const reason of ['clean', 'residual', 'no-match', 'unreached']) {
     assert.equal(validateEvent('surgery', { matched: true, reason }).ok, true, `${reason} should validate`);
   }
   // And the gate still closes: an invented reason is refused, so this test is
   // capable of failing rather than just agreeing with whatever the code emits.
   assert.equal(validateEvent('surgery', { matched: true, reason: 'probably-fine' }).ok, false);
+});
+
+// 'unreached' (2026-11-03): the line is also painted by something the cut
+// cannot reach (a Form XObject, an annotation's appearance), so the edit kept
+// its cover. Its emitter is core/page-surgery.js's runSurgery
+// (tests/core/page-surgery-unreached.test.mjs).
+test("surgery.reason carries 'unreached', the decline that used to report 'clean'", () => {
+  assert.equal(validateEvent('surgery', { matched: false, reason: 'unreached' }).ok, true);
 });
 
 // ---- the "what did they come to do?" additions (intent + export choices) ------
@@ -210,6 +233,14 @@ test('doc_open.display_mode: both values validate, and it is REQUIRED', () => {
 // a rail query over the SEQUENCE (ganti_no_text_layer -> tool_use), not a second
 // meaning bolted onto this enum. Overloading one value with two meanings is how
 // `matched:true` came to mean both "found" and "removed".
+test('even_offer and the halaman width actions validate, and invented ones are refused', () => {
+  for (const action of ['shown', 'accepted', 'dismissed']) assert.equal(validateEvent('even_offer', { action }).ok, true, action);
+  assert.equal(validateEvent('even_offer', { action: 'ignored' }).ok, false);
+  for (const action of ['even_widths', 'restore_widths']) {
+    assert.equal(validateEvent('tool_use', { tool: 'halaman', action }).ok, true, action);
+  }
+});
+
 test('scan_offer: every action/tool pair validates, and invented ones are refused', () => {
   for (const action of ['shown', 'accepted', 'dismissed']) {
     assert.equal(validateEvent('scan_offer', { action, tool: 'none' }).ok, true, action);
@@ -251,6 +282,25 @@ test('ocrLinesBucket keeps ZERO visible — the outcome that would retire rung S
 test('tool_use gains gabung/merge as the first-party merge signal', () => {
   assert.equal(validateEvent('tool_use', { tool: 'gabung', action: 'merge' }).ok, true);
   assert.equal(validateEvent('tool_use', { tool: 'gabung', action: 'text' }).ok, true); // action enum is per-event, not paired
+});
+
+test("tool_use accepts hapus/original_delete and original_miss; ganti_commit accepts outcome 'delete'", () => {
+  // Hapus on the PDF's own text (2026-10-02). Distinct from 'delete', which has always meant
+  // "an object the person added was removed".
+  for (const action of ['original_delete', 'original_miss']) {
+    assert.equal(validateEvent('tool_use', { tool: 'hapus', action }).ok, true, action);
+  }
+  assert.equal(validateEvent('tool_use', { tool: 'hapus', action: 'original_deleted' }).ok, false);
+  // Clearing a line's words and committing now deletes the line.
+  assert.equal(validateEvent('ganti_commit', { outcome: 'delete', font_path: 'twin' }).ok, true);
+  // Skew: every value an old client sends must keep validating.
+  for (const outcome of ['commit', 'cancel', 'noop']) {
+    assert.equal(validateEvent('ganti_commit', { outcome, font_path: 'doc-font' }).ok, true, outcome);
+  }
+  for (const action of ['arm', 'delete']) {
+    assert.equal(validateEvent('tool_use', { tool: 'hapus', action }).ok, true, action);
+  }
+  assert.equal(validateEvent('ganti_commit', { outcome: 'deleted', font_path: 'twin' }).ok, false);
 });
 
 test('export choices: format/size/pages_scope validate and are required', () => {
@@ -304,7 +354,15 @@ test('NO string-typed prop exists anywhere in SCHEMA (spec §2 law)', () => {
     for (const [prop, descriptor] of Object.entries(shape)) {
       const isEnum = Array.isArray(descriptor);
       const isTyped = descriptor === 'bool' || descriptor === 'int' || descriptor === 'duration';
-      assert.ok(isEnum || isTyped, `${event}.${prop} has a free-string type descriptor — forbidden`);
+      // A SET of enum members ({ set, max }, 2026-10-02): still no free string,
+      // because every member must be one of `set`. Held to the enum's own bar.
+      const isSet = Boolean(descriptor) && typeof descriptor === 'object' && Array.isArray(descriptor.set);
+      assert.ok(isEnum || isTyped || isSet, `${event}.${prop} has a free-string type descriptor — forbidden`);
+      if (isSet) {
+        assert.ok(descriptor.set.length > 0, `${event}.${prop} set must not be empty`);
+        assert.ok(Number.isInteger(descriptor.max) && descriptor.max > 0, `${event}.${prop} set needs a positive integer max`);
+        for (const v of descriptor.set) assert.equal(typeof v, 'string', `${event}.${prop} set members must be strings`);
+      }
       if (isEnum) {
         assert.ok(descriptor.length > 0, `${event}.${prop} enum must not be empty`);
         for (const v of descriptor) assert.equal(typeof v, 'string', `${event}.${prop} enum values must be strings`);
@@ -429,4 +487,121 @@ test('optional props are still TYPE-checked when present, and only those three m
   const { glyph_shortfall: _g, ...noShortfall } = OLD_INSERT;
   assert.equal(validateEvent('insert', noShortfall).ok, false, 'an OLD prop stays required');
   assert.equal(validateEvent('surgery', { matched: true }).ok, false, 'no other event gained optionals');
+});
+
+// ---- 2026-10-02: the three telemetry gaps (R4 split/Ekstrak, R5 sheet close, 0a zoom) ----
+
+test("tool_use accepts 'extract' on halaman, and old clients' actions still validate (skew)", () => {
+  assert.equal(validateEvent('tool_use', { tool: 'halaman', action: 'extract' }).ok, true);
+  // An enum ADDITION must not disturb what a cached client already sends.
+  for (const action of ['select', 'whiteout', 'text', 'text_inline', 'signature', 'paraf', 'delete', 'pages_open', 'merge', 'arm', 'sig_modal_open']) {
+    assert.equal(validateEvent('tool_use', { tool: 'halaman', action }).ok, true, action);
+  }
+  assert.equal(validateEvent('tool_use', { tool: 'halaman', action: 'extracted' }).ok, false);
+});
+
+test("tool_use accepts the Gambar tool: 'gambar' with arm / image / image_paste, content-blind", () => {
+  for (const action of ['arm', 'image', 'image_paste']) {
+    assert.equal(validateEvent('tool_use', { tool: 'gambar', action }).ok, true, action);
+  }
+  // Additive: every tool a cached client sends still validates.
+  for (const tool of ['select', 'teks', 'tipex', 'ganti', 'ttd', 'hapus', 'halaman', 'gabung']) {
+    assert.equal(validateEvent('tool_use', { tool, action: 'arm' }).ok, true, tool);
+  }
+  assert.equal(validateEvent('tool_use', { tool: 'gambar', action: 'placed' }).ok, false);
+  // Content-blind: nothing about the picture can ride along (off-schema props are refused).
+  assert.equal(validateEvent('tool_use', { tool: 'gambar', action: 'image', filename: 'ktp.jpg' }).ok, false);
+  assert.equal(validateEvent('tool_use', { tool: 'gambar', action: 'image', bytes: 123456 }).ok, false);
+});
+
+test('extract_export is export-shaped but NOT export: it cannot be read as one', () => {
+  assert.equal(validateEvent('extract_export', VALID_PROPS.extract_export).ok, true);
+  // pages_scope uses the same two values as export's, so the rail can join them.
+  assert.equal(validateEvent('extract_export', { ...VALID_PROPS.extract_export, pages_scope: 'all' }).ok, true);
+  assert.equal(validateEvent('extract_export', { ...VALID_PROPS.extract_export, pages_scope: 'half' }).ok, false);
+  // duration obeys the 10 ms-step law like every other duration.
+  assert.equal(validateEvent('extract_export', { ...VALID_PROPS.extract_export, duration: 455 }).ok, false);
+  // `export` itself is untouched: still exactly its old props, still all required.
+  assert.deepEqual(Object.keys(SCHEMA.export).sort(),
+    ['duration', 'fallback', 'format', 'pages_scope', 'size', 'surgery_used']);
+});
+
+test('export_sheet_close: every `how` validates, an unknown one does not, built is a bool', () => {
+  for (const how of ['x', 'backdrop', 'escape', 'export', 'other']) {
+    assert.equal(validateEvent('export_sheet_close', { ...VALID_PROPS.export_sheet_close, how }).ok, true, how);
+  }
+  assert.equal(validateEvent('export_sheet_close', { ...VALID_PROPS.export_sheet_close, how: 'back' }).ok, false);
+  assert.equal(validateEvent('export_sheet_close', { ...VALID_PROPS.export_sheet_close, built: 'yes' }).ok, false);
+  // waited_ms goes through durationBucket, which clamps: a sheet left open for an hour is still valid.
+  const clamped = { ...VALID_PROPS.export_sheet_close, waited_ms: durationBucket(3_600_000) };
+  assert.equal(clamped.waited_ms, 600000);
+  assert.equal(validateEvent('export_sheet_close', clamped).ok, true);
+  assert.equal(validateEvent('export_sheet_close', { ...VALID_PROPS.export_sheet_close, waited_ms: 1234 }).ok, false);
+});
+
+test('zoomBucket: the measured openings of 913eb38 each land in their own bucket', () => {
+  assert.equal(zoomBucket(2.38), '200-249'); // desktop 1512px
+  assert.equal(zoomBucket(1.59), '150-199'); // desktop 1040px
+  assert.equal(zoomBucket(1.0), '100-149');  // tablet / small desktop
+  assert.equal(zoomBucket(0.65), '60-99');   // phone
+  // The cuts, from both sides, including the clamps the buttons enforce (0.3 .. 3).
+  assert.equal(zoomBucket(0.3), '<60');
+  assert.equal(zoomBucket(0.59), '<60');
+  assert.equal(zoomBucket(0.6), '60-99');
+  assert.equal(zoomBucket(0.99), '60-99');
+  assert.equal(zoomBucket(1.49), '100-149');
+  assert.equal(zoomBucket(1.5), '150-199');
+  assert.equal(zoomBucket(2.0), '200-249');
+  assert.equal(zoomBucket(2.49), '200-249');
+  assert.equal(zoomBucket(2.5), '250+');
+  assert.equal(zoomBucket(3), '250+');
+  // The buttons step by 0.25 from an arbitrary opening, so float dust must not split a cut.
+  assert.equal(zoomBucket(0.1 + 0.2 + 0.3), '60-99'); // 0.6000000000000001-ish
+  for (const junk of [NaN, undefined, null, 'abc', Infinity]) {
+    assert.equal(validateEvent('zoom_tap', { dir: 'in', level: zoomBucket(junk), device: 'phone' }).ok, true, String(junk));
+  }
+});
+
+test('zoom_tap: dir and device are closed enums, level must be a bucket', () => {
+  assert.equal(validateEvent('zoom_tap', VALID_PROPS.zoom_tap).ok, true);
+  assert.equal(validateEvent('zoom_tap', { ...VALID_PROPS.zoom_tap, dir: 'up' }).ok, false);
+  assert.equal(validateEvent('zoom_tap', { ...VALID_PROPS.zoom_tap, level: 2.38 }).ok, false); // a raw number is never speakable
+  assert.equal(validateEvent('zoom_tap', { ...VALID_PROPS.zoom_tap, device: 'watch' }).ok, false);
+});
+
+// ---- Simpan editan events (specs/spec-simpan-editan.md) --------------------------------
+test('autosave_restore: offered/accepted/declined only; save_manual and saved_list_open refuse anything off-schema', () => {
+  for (const action of ['offered', 'accepted', 'declined']) assert.equal(validateEvent('autosave_restore', { action }).ok, true, action);
+  assert.equal(validateEvent('autosave_restore', { action: 'shown' }).ok, false);
+  assert.equal(validateEvent('autosave_restore', {}).ok, false);
+  // content-blind: a name or id riding along is an unknown prop, so the whole event is dropped
+  assert.equal(validateEvent('save_manual', { pages: '1', update: true, name: 'kontrak.pdf' }).ok, false);
+  assert.equal(validateEvent('save_manual', { pages: '1', update: 'yes' }).ok, false);
+  assert.equal(validateEvent('saved_list_open', { entries: '1-3', id: 'a-1' }).ok, false);
+  assert.equal(validateEvent('saved_list_open', { entries: '7' }).ok, false);
+});
+
+test('savedCountBucket: an EMPTY list is its own bucket, and garbage collapses to it', () => {
+  assert.equal(savedCountBucket(0), '0');
+  assert.equal(savedCountBucket(1), '1-3');
+  assert.equal(savedCountBucket(3), '1-3');
+  assert.equal(savedCountBucket(4), '4-9');
+  assert.equal(savedCountBucket(9), '4-9');
+  assert.equal(savedCountBucket(10), '10+');
+  for (const bad of [NaN, -1, undefined, null, 'x']) assert.equal(savedCountBucket(bad), '0');
+  for (const n of [0, 1, 5, 20]) assert.equal(validateEvent('saved_list_open', { entries: savedCountBucket(n) }).ok, true);
+});
+
+// qr_use (2026-10-23, the /qr page): the privacy claim on that page is that the link
+// typed there goes nowhere. The rail's half of that claim is that the only values
+// the event can carry are the two verbs: a link, a bare URL or a free word is
+// refused outright, and so is a prop the schema never named.
+test('qr_use: both verbs pass; a typed link, an unknown verb, a missing or extra prop all fail', () => {
+  const ok = (p) => validateEvent('qr_use', p).ok;
+  assert.equal(ok({ action: 'download' }), true);
+  assert.equal(ok({ action: 'copy' }), true);
+  assert.equal(ok({ action: 'https://pdflokal.id' }), false);
+  assert.equal(ok({ action: 'share' }), false);
+  assert.equal(ok({}), false);
+  assert.equal(ok({ action: 'copy', link: 'https://pdflokal.id' }), false);
 });

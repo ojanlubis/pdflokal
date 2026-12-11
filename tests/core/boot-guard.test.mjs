@@ -9,7 +9,8 @@
  * recovers and nothing tells the user.
  *
  * The guard is an inline <head> script that, on a module-load-class error,
- * empties every cache, unregisters the service worker, and reloads ONCE.
+ * empties every cache except sw.js's complete generations, unregisters the
+ * service worker, and reloads ONCE.
  *
  * ⚠️ WHAT THIS FILE PROVES AND WHAT IT DOES NOT.
  *   PROVES — the guard's LOGIC, by running the actual snippet lifted out of
@@ -74,12 +75,15 @@ test('2. the guard is in the HEAD, before anything that could die', () => {
     'the boot guard now appears after the module script it exists to catch');
 });
 
-test('3. every measured skew message heals: caches emptied, SW unregistered, ONE reload', async () => {
+test('3. every measured skew message heals: old caches emptied, generations kept, SW unregistered, ONE reload', async () => {
   for (const msg of SKEW_MESSAGES) {
     const g = runGuard();
     await g.error(msg);
     assert.equal(g.calls.reloads, 1, `no reload for: ${msg}`);
-    assert.deepEqual(g.calls.cachesDeleted, ['pdflokal-shell-v2', 'pdflokal-shell-v3'], `caches not emptied for: ${msg}`);
+    assert.deepEqual(g.calls.cachesDeleted, ['pdflokal-shell-v2', 'pdflokal-shell-v3'],
+      `for: ${msg} — the heal must empty every old cache and keep sw.js's generations. Deleting a `
+      + 'generation leaves a heal on a flaky link with no worker, no cache and a dead page '
+      + '(tests/sw-generation.spec.js measures it); it cannot be the skew, because only a load that booted completes one.');
     assert.equal(g.calls.unregisters, 1, `service worker not unregistered for: ${msg}`);
   }
 });
@@ -111,18 +115,23 @@ test('5. it does NOT heal on an unrelated error — that would reload users thro
 });
 
 test('6. OFFLINE never heals, and does not burn the one-shot either', async () => {
-  const off = runGuard({ online: false });
+  // ONE session store across both runs. The old version ran the online half on
+  // a FRESH store, so a guard that set pdflokal_boot_healed on the offline path
+  // stayed green.
+  const store = new Map();
+  const off = runGuard({ online: false, store });
   await off.error(SKEW_MESSAGES[0]);
   assert.equal(off.calls.reloads, 0,
     'the guard healed while offline. Emptying the cache offline replaces a dead editor with a '
     + 'browser error page — the stale cache is the only copy that user has.');
   assert.deepEqual(off.calls.cachesDeleted, [], 'the guard deleted caches while offline');
+  assert.equal(store.has(MARKER), false, 'the offline path wrote pdflokal_boot_healed: the one heal is burnt');
 
-  // And the flag must be untouched, or the user who came back online would find
-  // the one heal already spent on a decision that was never made.
-  const on = runGuard();
+  // Back online in the same session: the one heal must still be available.
+  const on = runGuard({ store });
   await on.error(SKEW_MESSAGES[0]);
-  assert.equal(on.calls.reloads, 1, 'the online case regressed — the offline check is now unconditional');
+  assert.equal(on.calls.reloads, 1, 'back online in the same session, the one heal must still be available');
+  assert.equal(store.has(MARKER), true, 'KNOWN-POSITIVE: the online heal does write the marker');
 });
 
 test('7. a sessionStorage that throws fails CLOSED — no once-guarantee, no heal', async () => {

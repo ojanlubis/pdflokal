@@ -19,8 +19,20 @@
 
 import { removePage, reorderPage, rotatePage } from '../core/operations.js';
 import { record } from '../core/history.js';
+import { rasterKey } from '../core/raster-key.js';
 import { track } from '../lib/analytics.js';
 import { t as tr } from '../lib/i18n.js';
+
+// SINGLE SOURCE OF TRUTH for "unavailable, not absent": aria-disabled, never the
+// disabled attribute (a native-disabled button leaves the tab order). The bulk
+// bar below and the per-page strip (page-strip.js) both use it.
+export function setUnavailable(btn, off) {
+  if (off) btn.setAttribute('aria-disabled', 'true');
+  else btn.removeAttribute('aria-disabled');
+}
+
+// The page's width as the user sees it: a quarter-turned page shows its height.
+const displayedWidth = (p) => ((p.rotation || 0) % 180 !== 0 ? p.height : p.width);
 
 const LONG_PRESS_MS = 280;
 const DRAG_SLOP = 8; // px of movement that cancels a pending long-press
@@ -32,6 +44,7 @@ const DRAG_SLOP = 8; // px of movement that cancels a pending long-press
 //   getDoc, history,
 //   getRasterizer: () => rasterizer (has rasterizeThumb)
 //   onDocChanged: () => void       — app rebuilds the main stage
+//   evenWidths:   js/v2/even-widths.js — state(), even(), restore() (the widths row)
 //   onAddFiles:   () => void       — opens the file input (append/merge)
 //   onExtract:    (pages) => void  — download selected pages as a new PDF
 //   toast:        (msg) => void
@@ -39,7 +52,11 @@ const DRAG_SLOP = 8; // px of movement that cancels a pending long-press
 export function createPageManager(deps) {
   const { sheet, grid, bulkBar } = deps;
   const selected = new Set();          // page ids (UI-transient, not core state)
-  const thumbs = new Map();            // page.id -> dataUrl (invalidated on rotate)
+  // page.id -> { key, dataUrl }. WHY keyed by rasterKey too: the thumb shows the
+  // page as the rasterizer draws it (edits included), and a Ganti/Hapus commit
+  // changes that picture without touching the page's id, so an id-only cache
+  // kept showing the pre-edit page. A key mismatch is a miss (core/raster-key.js).
+  const thumbs = new Map();
   let thumbQueue = Promise.resolve();  // serialize thumb renders (keep UI smooth)
   let pickResolve = null;              // non-null = PICK MODE (Unduh sheet asked)
 
@@ -94,22 +111,46 @@ export function createPageManager(deps) {
     if (dragActive) return;
     const doc = deps.getDoc();
     grid.innerHTML = '';
-    doc.pages.forEach((page, i) => grid.appendChild(renderTile(page, i)));
+    // TRUE relative widths (Samakan lebar, ruling 5): every tile is sized
+    // against the widest page, so an A5 next to an A4 looks like one. Before,
+    // every tile filled its column and the two looked identical.
+    const widest = Math.max(...doc.pages.map(displayedWidth), 0);
+    doc.pages.forEach((page, i) => grid.appendChild(renderTile(page, i, widest)));
 
     // [+] add tile — merge more files without leaving the sheet. (Not while
     // picking pages for a download — that's a selection moment, not editing.)
     if (!pickResolve) {
       const add = document.createElement('button');
       add.className = 'pm-tile pm-add';
-      add.innerHTML = '<span>+</span>Tambah PDF';
+      const plus = document.createElement('span');
+      plus.textContent = '+';
+      add.append(plus, tr('pm.add')); // was hard-coded Indonesian: /en showed 'Tambah PDF'
       add.addEventListener('click', () => deps.onAddFiles());
       grid.appendChild(add);
     }
 
     renderBulkBar();
+    renderWidthsRow();
   }
 
-  function renderTile(page, index) {
+  // The slim row under the title: "Lebar halaman beda-beda [Samakan]" while the
+  // widths differ, "Lebar halaman sudah disamakan [Kembalikan]" once evened,
+  // nothing otherwise. Hidden while picking pages for a download, which is a
+  // selection moment, not editing (same rule as the [+] tile).
+  function renderWidthsRow() {
+    const row = sheet.querySelector('#pm-widths');
+    if (!row) return;
+    const state = pickResolve || !deps.evenWidths ? 'even' : deps.evenWidths.state();
+    row.hidden = state === 'even';
+    if (state === 'even') return;
+    const mixed = state === 'mixed';
+    row.querySelector('.pm-widths-note').textContent = mixed ? tr('even.rowMixed') : tr('even.rowEvened');
+    const act = row.querySelector('.pm-widths-act');
+    act.textContent = mixed ? tr('even.rowEvenOut') : tr('even.restore');
+    act.onclick = () => (mixed ? deps.evenWidths.even() : deps.evenWidths.restore());
+  }
+
+  function renderTile(page, index, widest) {
     const tile = document.createElement('div');
     tile.className = 'pm-tile';
     tile.dataset.pageId = page.id;
@@ -138,11 +179,19 @@ export function createPageManager(deps) {
     // thumb) hit a grid auto-row cyclic-sizing quirk: rows collapsed under
     // multi-row layouts while single rows measured fine.
     tile.style.aspectRatio = String(1 / ratio);
+    // WIDTH, not the aspect ratio, carries the difference: an A5 and an A4 share
+    // one ratio, so ratio alone draws them identical. Bottom-aligned in the row,
+    // the way pages sit on a desk.
+    if (widest > 0) {
+      tile.style.width = `${(100 * displayedWidth(page)) / widest}%`;
+      tile.style.justifySelf = 'center';
+      tile.style.alignSelf = 'end';
+    }
 
     const im = document.createElement('div');
     im.className = 'pm-thumb';
     const cached = thumbs.get(page.id);
-    if (cached) im.style.backgroundImage = `url(${cached})`;
+    if (cached && cached.key === rasterKey(page)) im.style.backgroundImage = `url(${cached.dataUrl})`;
     else queueThumb(page, im);
     tile.appendChild(im);
 
@@ -160,14 +209,37 @@ export function createPageManager(deps) {
     return tile;
   }
 
+  // WHY one job per (page, picture) with a SET of tiles waiting on it: every grid
+  // rebuild (reorder, delete, undo) re-runs renderTile, and a thumb that has not
+  // landed yet is still a cache miss, so each rebuild used to queue another full
+  // render of the same page (2-3x on a long PDF) while the older jobs painted
+  // tiles that were already out of the grid. A rebuild now joins the job already
+  // in flight, and the job paints only tiles that are still in the grid.
+  const inflight = new Map(); // `${page.id}\n${rasterKey}` -> Set of waiting tile elements
   function queueThumb(page, el) {
+    const key = rasterKey(page);
+    const flightKey = page.id + '\n' + key;
+    const waiting = inflight.get(flightKey);
+    if (waiting) { waiting.add(el); return; }
+    const targets = new Set([el]);
+    inflight.set(flightKey, targets);
     thumbQueue = thumbQueue.then(async () => {
-      if (!sheet.open) return; // sheet closed mid-queue; skip quietly
       try {
-        const t = await deps.getRasterizer().rasterizeThumb(page, { width: 150 });
-        thumbs.set(page.id, t.dataUrl);
-        el.style.backgroundImage = `url(${t.dataUrl})`;
-      } catch { /* tile keeps its blank placeholder */ }
+        if (!sheet.open) return; // sheet closed mid-queue; skip quietly
+        let hit = thumbs.get(page.id);
+        if (!hit || hit.key !== key) {
+          // Every tile that asked is gone (deleted, or rebuilt under a newer job):
+          // rendering would be work nobody sees.
+          if (![...targets].some((t) => t.isConnected)) return;
+          const issuedKey = rasterKey(page); // read when issued, like rasterize() does
+          const t = await deps.getRasterizer().rasterizeThumb(page, { width: 150 });
+          hit = { key: issuedKey, dataUrl: t.dataUrl };
+          thumbs.set(page.id, hit);
+        }
+        for (const t of targets) if (t.isConnected) t.style.backgroundImage = `url(${hit.dataUrl})`;
+      } catch { /* tile keeps its blank placeholder */ } finally {
+        inflight.delete(flightKey);
+      }
     });
   }
 
@@ -186,14 +258,29 @@ export function createPageManager(deps) {
     // the bar states what the sheet can do before anything is touched, rather
     // than hiding every action behind a selection the user has to discover.
     bulkBar.classList.add('show');
-    bulkBar.querySelector('.pm-count').textContent = tr('pm.selected', { count: n });
+    // Only touch the live region when the text changes: re-writing identical
+    // text can make a screen reader repeat "0 dipilih" on every render.
+    const count = bulkBar.querySelector('.pm-count');
+    const label = tr('pm.selected', { count: n });
+    if (count.textContent !== label) count.textContent = label;
     const empty = n === 0;
-    bulkBar.querySelector('[data-act="rotate"]').disabled = empty;
-    bulkBar.querySelector('[data-act="extract"]').disabled = empty;
+    // aria-disabled, NOT the disabled attribute: a native-disabled button leaves
+    // the tab order and a screen reader's walk, so a keyboard user would never
+    // meet Putar/Ekstrak/Hapus at zero selection (the very gap this bar closes),
+    // and focus is dropped to <body> if the focused action disables itself.
+    // The click handler below ignores aria-disabled buttons.
+    setUnavailable(bulkBar.querySelector('[data-act="rotate"]'), empty);
+    setUnavailable(bulkBar.querySelector('[data-act="extract"]'), empty);
     // Deleting every page is blocked (an empty doc is a dead end, not a state).
-    bulkBar.querySelector('[data-act="delete"]').disabled = empty || n >= deps.getDoc().pages.length;
+    setUnavailable(bulkBar.querySelector('[data-act="delete"]'), empty || n >= deps.getDoc().pages.length);
     // Batal has nothing to cancel at zero — keep it out of the tab order too.
-    bulkBar.querySelector('[data-act="clear"]').hidden = empty;
+    // If it holds focus as it goes, hand focus to the first tile rather than
+    // letting the dialog fall back to <body>.
+    const clear = bulkBar.querySelector('[data-act="clear"]');
+    if (empty && !clear.hidden && document.activeElement === clear) {
+      grid.querySelector('.pm-tile:not(.pm-add)')?.focus();
+    }
+    clear.hidden = empty;
   }
 
   // ---- FLIP reorder: grab a REAL page and move it -----------------------------------
@@ -404,14 +491,7 @@ export function createPageManager(deps) {
           // Commit: the model index = placeholder's position in the grid.
           const tiles = [...grid.querySelectorAll('.pm-tile:not(.pm-add):not(.pm-drag-ghost)')];
           const toIndex = tiles.indexOf(d.placeholder);
-          const doc = deps.getDoc();
-          const fromIndex = doc.pages.findIndex((p) => p.id === page.id);
-          if (toIndex !== -1 && toIndex !== fromIndex) {
-            record(deps.history, doc);
-            reorderPage(doc, page.id, toIndex);
-            track('editor_action', { action: 'reorder' });
-            deps.onDocChanged();
-          }
+          if (toIndex !== -1) movePage(page.id, toIndex);
           dragActive = false;
           render(); // rebuild clears all inline drag styles + flushes any parked render
         };
@@ -436,32 +516,71 @@ export function createPageManager(deps) {
     tile.addEventListener('pointercancel', end);
   }
 
+  // ---- the three page mutations: SINGLE SOURCE OF TRUTH -----------------------------
+  // The Halaman sheet (bulk bar, drag) AND the per-page strip in the main stage
+  // (page-strip.js) both come through here, so a click on either is the same
+  // act: one undo step, the same core op, the same telemetry name, the same
+  // thumbnail invalidation, the same toast. Each returns false when it did
+  // nothing (and then recorded nothing).
+  function movePage(pageId, toIndex) {
+    const doc = deps.getDoc();
+    const fromIndex = doc.pages.findIndex((p) => p.id === pageId);
+    if (fromIndex === -1 || toIndex === fromIndex || toIndex < 0 || toIndex >= doc.pages.length) return false;
+    record(deps.history, doc);
+    reorderPage(doc, pageId, toIndex);
+    track('editor_action', { action: 'reorder' });
+    deps.onDocChanged();
+    return true;
+  }
+
+  function rotatePages(ids) {
+    const doc = deps.getDoc();
+    const pages = doc.pages.filter((p) => ids.includes(p.id));
+    if (pages.length === 0) return false;
+    record(deps.history, doc);
+    for (const p of pages) {
+      rotatePage(doc, p.id, 90);
+      p.raster = null;             // raster is now the wrong orientation
+      thumbs.delete(p.id);         // thumb too
+    }
+    track('editor_action', { action: 'rotate' });
+    if (sheet.open) render();
+    deps.onDocChanged();
+    return true;
+  }
+
+  function deletePages(ids) {
+    const doc = deps.getDoc();
+    const pages = doc.pages.filter((p) => ids.includes(p.id));
+    // Deleting every page is blocked (an empty doc is a dead end, not a state).
+    if (pages.length === 0 || pages.length >= doc.pages.length) return false;
+    record(deps.history, doc);
+    for (const p of pages) { removePage(doc, p.id); thumbs.delete(p.id); selected.delete(p.id); }
+    track('editor_action', { action: 'delete_page' });
+    if (sheet.open) render();
+    deps.onDocChanged();
+    deps.toast(tr('pm.deleted', { count: pages.length }));
+    return true;
+  }
+
   // ---- bulk actions ---------------------------------------------------------------
   bulkBar.addEventListener('click', (e) => {
-    const act = e.target.closest('[data-act]')?.dataset.act;
-    if (!act || selected.size === 0) return;
+    const btn = e.target.closest('[data-act]');
+    const act = btn?.dataset.act;
+    // aria-disabled buttons still receive click/Enter/Space: they must do nothing.
+    if (!act || selected.size === 0 || btn.getAttribute('aria-disabled') === 'true') return;
     const doc = deps.getDoc();
     const pages = doc.pages.filter((p) => selected.has(p.id));
+    // 'clear' acts on the selection itself, so it runs even when no chosen id is
+    // in the document any more. Every other action needs real pages: a stale
+    // selection (ids of a document that was replaced) must never reach
+    // Ekstrak, which would download a 0-page file and toast success.
+    if (act !== 'clear' && pages.length === 0) return;
 
     if (act === 'rotate') {
-      record(deps.history, doc);
-      for (const p of pages) {
-        rotatePage(doc, p.id, 90);
-        p.raster = null;             // raster is now the wrong orientation
-        thumbs.delete(p.id);         // thumb too
-      }
-      track('editor_action', { action: 'rotate' });
-      render();
-      deps.onDocChanged();
+      rotatePages(pages.map((p) => p.id));
     } else if (act === 'delete') {
-      if (pages.length >= doc.pages.length) return; // guarded in UI as well
-      record(deps.history, doc);
-      for (const p of pages) { removePage(doc, p.id); thumbs.delete(p.id); }
-      selected.clear();
-      track('editor_action', { action: 'delete_page' });
-      render();
-      deps.onDocChanged();
-      deps.toast(tr('pm.deleted', { count: pages.length }));
+      deletePages(pages.map((p) => p.id));
     } else if (act === 'extract') {
       track('editor_action', { action: 'split' }); // old name kept: extract IS split
       deps.onExtract(pages);
@@ -471,15 +590,22 @@ export function createPageManager(deps) {
     }
   });
 
-  // Undo/redo can revert rotations the thumb cache baked in (review M4) — the
-  // caller flushes us wholesale; thumbs regenerate lazily on next open.
-  function invalidateThumbs() { thumbs.clear(); }
+  // Wholesale flush, for a document that is GONE (Buka Baru). Undo/redo does not
+  // call it: an entry carries its rasterKey, so a restored rotation or edit is a
+  // key mismatch (a miss) on its own, and flushing re-rendered every page for nothing.
+  // The selection goes with it: its ids belong to the document that is gone, and
+  // left behind it kept saying "2 dipilih" over a new file whose Ekstrak then
+  // filtered to zero pages.
+  function invalidateThumbs() { thumbs.clear(); selected.clear(); }
 
   return {
     open,
     openPick,
     close,
     render,
+    movePage,
+    rotatePages,
+    deletePages,
     invalidateThumbs,
     // Test hook only (tests/buka-baru-thumbs.spec.js): the thumb cache is
     // otherwise unobservable, and its leak-on-Buka-Baru regression needs a

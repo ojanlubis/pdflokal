@@ -2,7 +2,7 @@
  * PDFLokal — core/model.js  (HEADLESS domain model — no DOM, no vendor libs)
  * ============================================================================
  * The ONE source of truth for a document. This layer must run in Node with no
- * browser (that's the litmus test — see docs/foundation-plan.md).
+ * browser (that's the litmus test; the plan was docs/foundation-plan.md, deleted, see `git log -- docs/foundation-plan.md`).
  *
  * The two rules that kill the old spaghetti:
  *   1. A Page OWNS its annotations (page.annotations[]). There is NO parallel
@@ -15,6 +15,8 @@
  * there is exactly one mutation path (invariant #5).
  */
 
+import { normaliseEnteredText } from './text-encode.js';
+
 // Monotonic ids — deterministic within a session, collision-free, and (unlike
 // array indices) stable across reorder/delete. Not persisted; identity only.
 let _seq = 0;
@@ -24,6 +26,19 @@ export function nextId(prefix) {
 }
 // Test-only: reset the counter so id assertions are deterministic per test.
 export function _resetIds() { _seq = 0; }
+
+// A document restored from the browser's saved copy (core/saved-docs.js) keeps
+// its ids verbatim: annotations reference each other by id (replaceCoverId,
+// ocrCoverId ...) and re-minting would mean rewriting every such field, one
+// forgotten reference away from a Ganti text that points at nothing. The cost
+// of keeping them is this: the counter must move past every id the restored
+// doc already holds, or the next createAnnotation in the session collides.
+export function reserveIds(ids) {
+  for (const id of ids) {
+    const n = Number(String(id).match(/_(\d+)$/)?.[1]);
+    if (Number.isFinite(n) && n > _seq) _seq = n;
+  }
+}
 
 // A source file — the ONLY place raw bytes live. Pages reference it by id.
 // `encrypted` — this source carries a PDF standard-security handler. PDF.js
@@ -47,7 +62,56 @@ export function createSource({ name, bytes, numPages = 0, encrypted = false, sig
 // `type` is one of: 'whiteout' | 'text' | 'signature' | 'watermark' | 'pageNumber'.
 // `props` carries the type-specific fields (x, y, width, text, …).
 export function createAnnotation(type, props = {}) {
+  // WHY here and in updateAnnotation: every text the user pastes or types lands
+  // through one of these two, and the screen and the file must read one string.
+  if (type === 'text' && typeof props.text === 'string') props = { ...props, text: normaliseEnteredText(props.text) };
   return { id: nextId('anno'), type, ...props };
+}
+
+// ---- copy / paste -----------------------------------------------------------
+// SINGLE SOURCE OF TRUTH for "what of an annotation travels when it is copied".
+// WHY a per-type WHITELIST and not {...anno} minus a blacklist: an annotation
+// can be bound to the document's own original content (a Ganti cover's
+// replaceTargets/replaceBox, an OCR cover's ocrBox/paperImage, a replacement's
+// replaceCoverId/ocrCoverId/docFontFamily/fontDecision, a paragraph `block`).
+// Copying those would stamp a second cut onto the original or point at a cover
+// that is not its own. A whitelist means a binding added tomorrow cannot leak
+// into a paste until someone deliberately lists it here.
+//   - text:      visible text + style. A replacement's text copies as PLAIN text
+//                (it is the words the user sees); a paragraph `block` does not
+//                (its line layout cannot be reproduced as one plain line).
+//   - whiteout:  only a user-drawn one. A cover bound to the original (any of
+//                replaceTargets/replaceBox/ocrBox/paperImage) IS the binding.
+//   - signature: image (an immutable data-URL string, shared by reference as
+//                history snapshots and "Semua Hal." already do) + geometry.
+//                `kind` too: 'picture' (Gambar) must stay a picture when pasted;
+//                an object without it is a signature.
+//   - `turn` (text, signature): the quarter turn a page turn gave the object
+//                (core/annotation-geometry.js turnAnnotation). A paste reads
+//                the way its source does on screen.
+//   - anything else (watermark/pageNumber are unreachable from v2): not copyable.
+const COPY_FIELDS = {
+  text: ['text', 'x', 'y', 'turn', 'fontSize', 'fontFamily', 'bold', 'italic', 'color', 'align'],
+  whiteout: ['x', 'y', 'width', 'height', 'color'],
+  signature: ['image', 'kind', 'x', 'y', 'turn', 'width', 'height'],
+};
+const DOC_BOUND_COVER = ['replaceTargets', 'replaceBox', 'ocrBox', 'paperImage'];
+
+// A NEW annotation (fresh id, no page) from `anno`, or null if it is not
+// copyable. Pure: never mutates `anno`, never adds to a doc (operations.js does).
+export function isCopyable(anno) {
+  if (!anno || !COPY_FIELDS[anno.type]) return false;
+  if (anno.type === 'text') return !anno.block;
+  if (anno.type === 'whiteout') return !DOC_BOUND_COVER.some((k) => anno[k] != null);
+  if (anno.type === 'signature') return !!anno.image;
+  return false;
+}
+
+export function cloneForPaste(anno) {
+  if (!isCopyable(anno)) return null;
+  const props = {};
+  for (const k of COPY_FIELDS[anno.type]) if (anno[k] !== undefined) props[k] = anno[k];
+  return createAnnotation(anno.type, props);
 }
 
 // A page. Immutable identity (id). Owns its annotations. `raster` is filled by

@@ -11,11 +11,20 @@
        1. A click on any language link (.ld-lang-opt with an hreflang) writes
           pdflokal_lang = that link's language. Without it an English-browser user who
           picks "Bahasa Indonesia" on /en would be bounced straight back.
-       2. ONLY on the exact path `/`: a stored choice wins ('en' goes to /en, 'id'
-          stays); with none, a browser whose first language is English goes to /en and
-          anything else stays. `location.replace`, so Back does not return to `/`; the
-          query string and hash travel with it. It never moves /en, a tool page or any
-          other URL, and never an Indonesian browser off `/en`.
+       2. ONLY on the exact path `/`, in this order: a stored choice wins ('en' goes to
+          /en, 'id' stays); else a device whose time zone is Asia/Jakarta, Pontianak,
+          Makassar or Jayapura stays on `/`, whatever the browser language says; else a
+          browser whose first language is English goes to /en and anything else stays.
+          `location.replace`, so Back does not return to `/`; the query string and hash
+          travel with it. It never moves /en, a tool page or any other URL, and never an
+          Indonesian browser off `/en`.
+          WHY THE TIME ZONE (founder, 2026-10-06): 88% of one week's /en visitors were in
+          Indonesia. Indonesians often run an English browser, and the language alone
+          sent them to a page they did not want. The time zone is read from the browser
+          itself (Intl); no IP lookup, no request, nothing leaves the device. It is a
+          hint, not a border: Malaysia, Brunei and every other zone are unchanged (the
+          browser language decides), and a stored choice still beats it. A browser that
+          cannot report a time zone (try/catch) falls through to the language rule.
        NEVER FOR A CRAWLER: Googlebot renders as en-US, and a bot sent to /en would
        never index `/`. So a user agent that says bot, crawler, Lighthouse or headless
        stays put. navigator.webdriver is deliberately NOT tested: it is true under
@@ -42,7 +51,9 @@
     var saved = null;
     try { saved = localStorage.getItem(KEY); } catch (x) {}
     var first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-    if (saved === 'en' || (saved !== 'id' && /^en/i.test(first))) {
+    var inIndonesia = false;
+    try { inIndonesia = /^Asia\/(Jakarta|Pontianak|Makassar|Jayapura)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch (x) {}
+    if (saved === 'en' || (saved !== 'id' && !inIndonesia && /^en/i.test(first))) {
       window.__pdlLeaving = true;
       // Nothing of the Indonesian page may show while /en loads; undone if the move never lands.
       document.documentElement.style.visibility = 'hidden';
@@ -70,8 +81,8 @@
     }
   </script>
 
-  <title>Dukung PDFLokal - Bantu Saya Tetap Gratis</title>
-  <meta name="description" content="PDFLokal dibuat sendirian oleh Ojan (Fauzan Ahladzikri). Gratis, tanpa iklan. Kalau kepakai, boleh traktir kopi lewat QRIS.">
+  <title>Dukung PDFLokal - Biar Tetap Gratis</title>
+  <meta name="description" content="PDFLokal dibuat sendirian oleh Ojan (Fauzan Lubis). Gratis, tanpa iklan. Kalau kepakai, boleh traktir kopi lewat QRIS.">
   <link rel="canonical" href="https://www.pdflokal.id/dukung">
   <!-- hreflang: this page and its English twin (/en/support, generated from this
        file by scripts/gen-en-support.js), reciprocal by being the same three links
@@ -95,6 +106,7 @@
        is and isn't ported, and why it lives here rather than in style.css or
        css/page-base.css. -->
   <link rel="stylesheet" href="/css/chrome.css">
+  <link rel="stylesheet" href="/css/ojan-id.css">
   <!-- THEME BOOT. Applies an EXPLICIT choice before first paint, so a user who
        picked the theme opposite to their OS does not see a flash of the other
        one. It deliberately does NOT resolve the system preference: that is
@@ -171,59 +183,9 @@
     .performer { text-align: center; }
 
     /* SIDE BY SIDE, not stacked (his ruling 2026-08-28: "ini jangan atas
-       bawah, mending sebelahan"). Inline-flex so it centres on a phone and
-       sits on the left edge on desktop. */
-    .performer-id {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--sp-16);
-      text-align: left;
-    }
-
-    /* The hat sits ON his head (his ruling 2026-08-28), so the photo needs a
-       positioning context and room above it for the brim. */
-    .performer-kepala {
-      position: relative;
-      flex: none;
-      padding-top: 14px;
-    }
-
-    .performer-face {
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      object-fit: cover;
-      /* A ring, not a shadow: on two different grounds a shadow reads as a
-         smudge in dark mode. */
-      border: 2px solid var(--line);
-      display: block;
-    }
-
-    .performer-topi {
-      position: absolute;
-      top: -6px;
-      left: 50%;
-      transform: translateX(-50%) rotate(-12deg);
-      font-size: 1.875rem;
-      line-height: 1;
-      pointer-events: none;
-    }
-
-    .performer-name {
-      font-size: var(--fs-2);
-      font-weight: 700;
-      color: var(--ink);
-      line-height: 1.2;
-    }
-
-    /* The full legal name is the falsifiable half — it is the name on the
-       LICENSE and on GitHub, so a stranger can check it. "Ojan" alone is
-       warmth with nothing to check. */
-    .performer-real {
-      font-size: var(--fs-0);
-      color: var(--muted);
-      margin-top: 2px;
-    }
+       bawah, mending sebelahan"), hat on his head. The block is css/ojan-id.css
+       (size l): inline-flex, so it centres on a phone and sits on the left edge
+       on desktop. */
 
     .performer-line {
       max-width: 30rem;
@@ -588,7 +550,9 @@
        under three paragraphs and a heading and fell below the 800px fold.
        Band 2 (.dk-bawah) — other ways + FAQ, side by side on desktop.
        Every user-visible string here is his (2026-08-28) or the one he gave
-       on 2026-09-06 ("Download QR"). Nothing was rewritten. -->
+       on 2026-09-06 ("Download QR"). Nothing was rewritten, except that the
+       2026-10-06 voice sweep (his ruling, everything he says to users in his
+       texting voice) dropped "saya" from them. -->
   <main class="pg-wrap">
     <div class="donate-page">
 
@@ -596,24 +560,21 @@
           <h1>Dukung PDFLokal</h1>
 
           <p class="donate-intro">
-            PDFLokal saya bikin biar kamu bisa urus dokumen tanpa ribet.
+            PDFLokal dibikin biar kamu bisa urus dokumen tanpa ribet.
             Nggak ada iklan. Nggak ada paywall. File kamu nggak pernah diupload kemana-mana.
-            Kalau PDFLokal ngebantu kamu, boleh banget traktir saya kopi sebagai bentuk dukungan.
+            Kalo PDFLokal ngebantu kamu, boleh banget traktir kopi buat dukungannya yaa.
           </p>
 
           <!-- The performer. See .performer / .hat in the style block for why
                the person stands OUTSIDE the hat. -->
           <div class="performer">
-            <div class="performer-id">
-              <div class="performer-kepala">
-                <span class="performer-topi" aria-hidden="true">🎩</span>
-                <img src="/images/ojan.jpg" alt="Foto Fauzan Ahladzikri (Ojan)" class="performer-face" width="72" height="72">
-              </div>
-              <div>
-                <div class="performer-name">Ojan</div>
-                <div class="performer-real">Fauzan Ahladzikri</div>
-              </div>
-            </div>
+            <a class="oj oj-l" href="https://www.instagram.com/okeojan.lubis/" target="_blank" rel="noopener">
+              <span class="oj-kepala">
+                <img class="oj-topi" src="/images/topi.svg" alt="" aria-hidden="true" width="26" height="23">
+                <img class="oj-face" src="/images/ojan.jpg" alt="" width="72" height="72">
+              </span>
+              <span class="oj-teks"><span class="oj-name">okeojan <svg class="oj-ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Instagram"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg></span><span class="oj-real">Fauzan Lubis</span></span>
+            </a>
             <p class="performer-line">
               Makasih udah mampir. Kalau tadi PDFLokal beneran ngebantu kamu,
               seikhlasnya aja.
@@ -661,7 +622,7 @@
               <span>⭐</span>
               <div>
                 <strong>Kasih Star di GitHub</strong>
-                <p>Bantu lebih banyak orang nemuin PDFLokal dengan kasih star di repo GitHub saya.</p>
+                <p>Bantu lebih banyak orang nemuin PDFLokal, kasih star di repo GitHub-nya yaa.</p>
               </div>
             </li>
             <li>
@@ -675,14 +636,14 @@
               <span>🐛</span>
               <div>
                 <strong>Laporin Bug</strong>
-                <p>Nemu error? <a href="https://tiktok.com/@okeojan" target="_blank" rel="noopener">DM saya di TikTok</a> atau buka issue di GitHub biar saya bisa benerin.</p>
+                <p>Nemu error? <a href="https://tiktok.com/@okeojan" target="_blank" rel="noopener">DM Ojan di TikTok</a> atau buka issue di GitHub, nnti dibenerin.</p>
               </div>
             </li>
             <li>
               <span>💻</span>
               <div>
                 <strong>Kontribusi Kode</strong>
-                <p>PDFLokal itu open source. Pull request selalu saya sambut!</p>
+                <p>PDFLokal itu open source. Pull request selalu disambut!</p>
               </div>
             </li>
           </ul>
@@ -695,7 +656,7 @@
           <div class="faq-item">
             <h3>Kenapa PDFLokal gratis?</h3>
             <p>
-              Menurut saya, tools buat urus dokumen itu harusnya gratis.
+              Tools buat urus dokumen itu harusnya gratis.
               Masa iya harus bayar cuma buat gabung PDF atau kompres gambar?
             </p>
           </div>
@@ -719,8 +680,8 @@
           <div class="faq-item">
             <h3>Bakal ada fitur premium?</h3>
             <p>
-              Nggak ada dan nggak akan pernah ada. PDFLokal ini proyek pribadi yang saya buka buat umum, bukan bisnis.
-              Kalau ada fitur yang butuh server (kayak konversi Word), saya bakal cari cara biar tetap gratis.
+              Nggak ada dan nggak akan pernah ada. PDFLokal ini proyek pribadi yang dibuka buat umum, bukan bisnis.
+              Kalo ada fitur yang butuh server (kayak konversi Word), nnti dicariin cara biar tetap gratis.
             </p>
           </div>
         </div>
@@ -740,7 +701,7 @@
   <!-- Footer — ported from index.html's .ld-foot; see css/chrome.css. -->
   <div class="pg-wrap">
     <footer class="ld-foot">
-      <a href="/dukung">Dukung Saya</a>
+      <a href="/dukung">Dukung PDFLokal</a>
       <a href="/privasi">Privasi</a>
       <a href="https://github.com/ojanlubis/pdflokal" rel="noopener">GitHub</a>
       <span>Dibuat di Indonesia</span>

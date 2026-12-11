@@ -18,14 +18,14 @@
       "js/v2/app.js"
     ]
   },
-  "sigBar.initialsSelected": {
-    "text": "Paraf terpilih",
+  "sigBar.signatureSelected": {
+    "text": "Tanda tangan terpilih",
     "src": [
       "js/v2/app.js"
     ]
   },
-  "sigBar.signatureSelected": {
-    "text": "Tanda tangan terpilih",
+  "sigBar.pictureSelected": {
+    "text": "Gambar terpilih",
     "src": [
       "js/v2/app.js"
     ]
@@ -66,14 +66,8 @@
       "js/v2/app.js"
     ]
   },
-  "toast.armInitials": {
-    "text": "Pilih tempat untuk menempatkan paraf",
-    "src": [
-      "js/v2/app.js"
-    ]
-  },
   "toast.armEdit": {
-    "text": "Edit teks asli, fitur beta. Tap tulisan yang mau kamu ubah",
+    "text": "Edit teks asli. Tap tulisan yang mau kamu ubah",
     "src": [
       "js/v2/app.js"
     ]
@@ -88,6 +82,36 @@
     "text": "Nggak kena tulisan, tap tepat di teksnya ya",
     "src": [
       "js/v2/app.js"
+    ]
+  },
+  "toast.notText": {
+    "text": "Nggak ada teks di situ. Kalau gambar, pakai Tip-Ex.",
+    "src": [
+      "js/v2/app.js"
+    ]
+  },
+  "toast.lineNoWrap": {
+    "text": "Baris ini nggak bisa turun, jadi melebar ke samping.",
+    "src": [
+      "js/v2/app.js"
+    ]
+  },
+  "toast.armEditLocked": {
+    "text": "PDF ini dikunci, hasil edit nggak bisa diunduh.",
+    "src": [
+      "js/v2/app.js"
+    ]
+  },
+  "toast.armEditSigned": {
+    "text": "Ada meterai/TTD digital. Kalau diedit, jadi nggak sah.",
+    "src": [
+      "js/v2/app.js"
+    ]
+  },
+  "toast.charRefused": {
+    "text": "\"{ch}\" nggak bisa ditulis, font-nya nggak punya.",
+    "src": [
+      "js/v2/line-font-live.js"
     ]
   },
   "toast.noReadableText": {
@@ -128,7 +152,7 @@
     ]
   },
   "toast.fontSubstituteChar": {
-    "text": "Huruf ini memakai font pengganti yang mirip",
+    "text": "Font aslinya nggak bisa dipakai, diganti yang mirip.",
     "src": [
       "js/v2/app.js"
     ]
@@ -211,6 +235,12 @@
       "js/v2/app.js"
     ]
   },
+  "toast.mergeBlocked": {
+    "text": "PDF yang terbuka ini nggak bisa digabung dengan file lain",
+    "src": [
+      "js/v2/app.js"
+    ]
+  },
   "toast.merged": {
     "text": "Dijepit jadi satu, sekarang {count} halaman",
     "src": [
@@ -259,6 +289,12 @@
       "js/v2/download-sheet.js"
     ]
   },
+  "sheet.coveredNote": {
+    "text": "Yang ditutup masih ada di file. Buat isi rahasia, unduh sebagai Gambar.",
+    "src": [
+      "js/v2/download-sheet.js"
+    ]
+  },
   "sheet.auto": {
     "text": "Otomatis",
     "src": [
@@ -266,7 +302,7 @@
     ]
   },
   "sheet.compressFailed": {
-    "text": "Kompres gagal, saya pakai ukuran asli ya",
+    "text": "Kompres gagal, pakai ukuran asli ya",
     "src": [
       "js/v2/download-sheet.js"
     ]
@@ -428,6 +464,18 @@
       "js/v2/download-sheet.js"
     ]
   },
+  "sheet.toast.savedTo": {
+    "text": "File-nya ada di folder Download.",
+    "src": [
+      "js/v2/download-sheet.js"
+    ]
+  },
+  "sheet.toast.savedToIos": {
+    "text": "File-nya ada di app File, folder Unduhan.",
+    "src": [
+      "js/v2/download-sheet.js"
+    ]
+  },
   "intent.gabung.dzTitle": {
     "text": "Seret semua PDF yang mau digabung",
     "src": [
@@ -513,7 +561,7 @@
     ]
   },
   "intent.kompres.dzHint": {
-    "text": "Ukuran hasilnya saya tunjukkan sebelum kamu unduh",
+    "text": "Ukuran hasilnya kelihatan dulu sebelum kamu unduh",
     "src": [
       "js/v2/intent-copy.js"
     ]
@@ -778,7 +826,7 @@
     ]
   },
   "editFeedback.thanks": {
-    "text": "Makasih, masukanmu ngebantu saya 🙏",
+    "text": "Makasi masukannyaa, ngebantu banget 🙏",
     "src": [
       "js/v2/edit-feedback.js"
     ]
@@ -802,13 +850,13 @@
     ]
   },
   "editFeedback.askTitle": {
-    "text": "Boleh saya minta dua potongan ini?",
+    "text": "Boleh minta dua potongan ini?",
     "src": [
       "js/v2/edit-feedback.js"
     ]
   },
   "editFeedback.askSub": {
-    "text": "Sebelum dan sesudahnya, biar saya bisa analisis fiturnya kurang di mana. Nggak ada isi file lain.",
+    "text": "Sebelum dan sesudahnya, biar bisa dicek fiturnya kurang di mana. Nggak ada isi file lain.",
     "src": [
       "js/v2/edit-feedback.js"
     ]
@@ -956,7 +1004,32 @@
     "text": "Halaman {n}",
     "src": [
       "js/mobile-ui.js",
-      "js/v2/page-manager.js"
+      "js/v2/page-manager.js",
+      "js/v2/page-strip.js"
+    ]
+  },
+  "pm.moveUp": {
+    "text": "Pindah ke atas",
+    "src": [
+      "js/v2/page-strip.js"
+    ]
+  },
+  "pm.moveDown": {
+    "text": "Pindah ke bawah",
+    "src": [
+      "js/v2/page-strip.js"
+    ]
+  },
+  "pm.rotate": {
+    "text": "Putar",
+    "src": [
+      "js/v2/page-strip.js"
+    ]
+  },
+  "pm.delete": {
+    "text": "Hapus Halaman",
+    "src": [
+      "js/v2/page-strip.js"
     ]
   },
   "pm.use": {
@@ -972,8 +1045,69 @@
       "js/v2/page-manager.js"
     ]
   },
+  "pm.add": {
+    "text": "Tambah PDF",
+    "src": [
+      "js/v2/page-manager.js"
+    ]
+  },
   "pm.deleted": {
     "text": "{count} halaman dihapus. Salah? Tinggal Undo",
+    "src": [
+      "js/v2/page-manager.js"
+    ]
+  },
+  "even.title": {
+    "text": "Lebar halamannya beda-beda",
+    "src": [
+      "js/v2/even-widths.js"
+    ]
+  },
+  "even.body": {
+    "text": "Ukuran lebar halaman beda-beda. Mau disamakan? Lebarnya akan mengikuti halaman pertama semua. Isi halaman ikut menyesuaikan.",
+    "src": [
+      "js/v2/even-widths.js"
+    ]
+  },
+  "even.go": {
+    "text": "Samakan lebar",
+    "src": [
+      "js/v2/even-widths.js"
+    ]
+  },
+  "even.later": {
+    "text": "Nanti aja",
+    "src": [
+      "js/v2/even-widths.js"
+    ]
+  },
+  "even.done": {
+    "text": "Lebar halaman sudah disamakan.",
+    "src": [
+      "js/v2/even-widths.js"
+    ]
+  },
+  "even.restore": {
+    "text": "Kembalikan",
+    "src": [
+      "js/v2/even-widths.js",
+      "js/v2/page-manager.js"
+    ]
+  },
+  "even.rowMixed": {
+    "text": "Lebar halaman beda-beda",
+    "src": [
+      "js/v2/page-manager.js"
+    ]
+  },
+  "even.rowEvenOut": {
+    "text": "Samakan",
+    "src": [
+      "js/v2/page-manager.js"
+    ]
+  },
+  "even.rowEvened": {
+    "text": "Lebar halaman sudah disamakan",
     "src": [
       "js/v2/page-manager.js"
     ]
@@ -985,7 +1119,7 @@
     ]
   },
   "bugPrompt.big": {
-    "text": "Mohon kabarin saya ya kalo ada bug, di sini",
+    "text": "Kabarin kalo ada bug yaa, di sini",
     "src": [
       "js/v2/bug-report-prompt.js"
     ]
@@ -1031,6 +1165,383 @@
     ],
     "src": [
       "js/v2/maker-card.js"
+    ]
+  },
+  "featureVote.invite": {
+    "text": "Halo guyss. Mau bikin fitur baru tp bingung apaan. Bantu voting doong. terimakasii",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.start": {
+    "text": "Pilih fitur",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.later": {
+    "text": "Nanti aja",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.title": {
+    "text": "Fitur apa yang kamu butuh?",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.hint": {
+    "text": "Pilih maksimal 3",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.picked": {
+    "text": "{n} dari {max} dipilih",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.idea": {
+    "text": "Belum ada di sini? Tulis aja",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.send": {
+    "text": "Kirim pilihan",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.failed": {
+    "text": "Pilihanmu belum terkirim. Coba lagi ya.",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.thanks": {
+    "text": "Makasi votingnyaa. Kalo udah jadi nnti dikabarin di sini yaa",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.top": {
+    "text": "Paling banyak dipilih:",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.close": {
+    "text": "Tutup",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.shipped": {
+    "text": "{feature} udah jadi nih. Kamu salah satu yang milih ini, makasii",
+    "src": [
+      "js/v2/maker-card.js"
+    ]
+  },
+  "featureVote.labels": {
+    "text": [
+      "PDF ke Word",
+      "PDF ke Excel",
+      "Simpan editan buat dilanjut nanti",
+      "Kunci dan buka PDF yang pakai password",
+      "Isi formulir PDF",
+      "Scan dokumen pakai kamera HP",
+      "Tempel gambar atau logo",
+      "Tambah watermark",
+      "Proses banyak file sekaligus"
+    ],
+    "src": [
+      "js/v2/feature-vote.js",
+      "js/v2/maker-card.js"
+    ]
+  },
+  "featureVote.inviteTitle": {
+    "text": "Voting Fitur PDFLokal",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.badgeWip": {
+    "text": "Lagi dikerjakan",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "featureVote.badgeShipped": {
+    "text": "Done",
+    "src": [
+      "js/v2/feature-vote.js"
+    ]
+  },
+  "tools.gambar": {
+    "text": "Gambar",
+    "src": [
+      "js/v2/app.js"
+    ]
+  },
+  "tools.gambarTip": {
+    "text": "Tambah gambar ke halaman",
+    "src": [
+      "js/v2/app.js"
+    ]
+  },
+  "saved.menuSave": {
+    "text": "Simpan editan",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.menuSaveTip": {
+    "text": "Simpan di browser ini, biar bisa dibuka lagi",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.menuList": {
+    "text": "Editan tersimpan",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.menuListTip": {
+    "text": "Buka atau hapus editan yang kamu simpan",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.saved": {
+    "text": "Tersimpan di browser ini",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.savedSafari": {
+    "text": "Tersimpan di browser ini. Safari menghapusnya kalau 7 hari nggak dibuka.",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.updated": {
+    "text": "Perubahan tersimpan",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.failQuota": {
+    "text": "Penyimpanan browser penuh, editan nggak bisa disimpan",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.failBlocked": {
+    "text": "Browser ini menolak penyimpanan. Kalau lagi mode privat, coba di tab biasa.",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.failOther": {
+    "text": "Editan nggak bisa disimpan. Coba lagi ya.",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.openFail": {
+    "text": "Editan itu nggak bisa dibuka",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.askTitle": {
+    "text": "Lanjutkan editan terakhir?",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.askBody": {
+    "text": "Editanmu tersimpan otomatis di browser ini, nggak diupload.",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.askWhen": {
+    "text": "{name}, diedit {when}",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.askOpen": {
+    "text": "Buka lagi",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.askLater": {
+    "text": "Nanti aja",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.askAll": {
+    "text": "Lihat semua",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listTitle": {
+    "text": "Editan tersimpan",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listClose": {
+    "text": "Tutup",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listEmpty": {
+    "text": "Belum ada editan tersimpan.",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listManual": {
+    "text": "Yang kamu simpan",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listAuto": {
+    "text": "Terakhir dibuka",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listPages": {
+    "text": "{count} halaman",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listOpen": {
+    "text": "Buka",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listOpenCopy": {
+    "text": "Buka salinan",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listDelete": {
+    "text": "Hapus",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listDeleteSure": {
+    "text": "Yakin hapus?",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listElsewhere": {
+    "text": "Terbuka di tab lain",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listHere": {
+    "text": "Sedang dibuka",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listStorage": {
+    "text": "Browser memakai {size} untuk PDFLokal di perangkat ini.",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listStorageNote": {
+    "text": "Nggak ada yang diupload. Browser bisa menghapusnya sendiri kapan saja.",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.listSafari": {
+    "text": "Safari menghapus data situs yang 7 hari nggak dibuka.",
+    "src": [
+      "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "format.align": {
+    "text": "Rata paragraf",
+    "src": [
+      "js/v2/format-bar.js"
+    ]
+  },
+  "format.alignLeft": {
+    "text": "Rata kiri",
+    "src": [
+      "js/v2/format-bar.js"
+    ]
+  },
+  "format.alignCenter": {
+    "text": "Rata tengah",
+    "src": [
+      "js/v2/format-bar.js"
+    ]
+  },
+  "format.alignRight": {
+    "text": "Rata kanan",
+    "src": [
+      "js/v2/format-bar.js"
+    ]
+  },
+  "format.alignJustify": {
+    "text": "Rata kiri-kanan",
+    "src": [
+      "js/v2/format-bar.js"
+    ]
+  },
+  "format.addFont": {
+    "text": "+ Font sendiri…",
+    "src": [
+      "js/v2/format-bar.js"
+    ]
+  },
+  "toast.fontNotFont": {
+    "text": "File ini bukan font. Pilih file .ttf atau .otf",
+    "src": [
+      "js/v2/app.js"
+    ]
+  },
+  "toast.fontNoEmbed": {
+    "text": "Lisensi font ini melarang dipakai di PDF",
+    "src": [
+      "js/v2/app.js"
+    ]
+  },
+  "toast.fontCollection": {
+    "text": "File .ttc berisi beberapa font. Pilih satu file .ttf atau .otf",
+    "src": [
+      "js/v2/app.js"
+    ]
+  },
+  "toast.fontTooBig": {
+    "text": "Font ini terlalu besar, maksimal 15 MB",
+    "src": [
+      "js/v2/app.js"
     ]
   }
 }

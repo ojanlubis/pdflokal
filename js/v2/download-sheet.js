@@ -23,6 +23,8 @@ import { durationBucket, pagesBucket } from '../core/telemetry-schema.js';
 import { showStamp } from './celebrate.js';
 import { buildPdfArtifact } from './pdf-builder.js';
 import { passThroughSource } from '../core/export.js';
+import { coveredNoteShows } from './edit-expectations.js';
+import { isIOS } from '../core/ios.js';
 
 // WHAT TO SAY WHEN IT FAILS, AND WHEN NOT TO SAY "TRY AGAIN".
 // Founder ruling via PM, 2026-07-29: advice that cannot work is worse than no
@@ -100,7 +102,8 @@ export function fmtMB(bytes) {
 // deps = {
 //   modal, getDoc, getBaseName,
 //   pickPages: () => Promise<pageIds[]|null>   — opens Kelola Halaman in pick mode
-//   download: (blob, filename) => void
+//   download: (blob, filename, { whole }) => void   — whole: all pages, not a picked subset
+//   onWholeDocExported?: () => void  — a download of ALL pages finished (never a picked subset)
 //   toast: (msg) => void
 // }
 export function createDownloadSheet(deps) {
@@ -131,6 +134,22 @@ export function createDownloadSheet(deps) {
     return p;
   }
 
+  // THE COVERED NOTE'S ELEMENT (key sheet.coveredNote), mounted lazily for the
+  // same reason signedNoteEl is: index.html is the body template of every
+  // generated page and a module must not require a shell of its own age. Sits
+  // right after the seal note, so when both apply they read in that order.
+  function coveredNoteEl() {
+    let p = el('#ds-covered');
+    if (p) return p;
+    p = document.createElement('p');
+    p.className = 'ds-note';
+    p.id = 'ds-covered';
+    p.hidden = true;
+    const anchor = signedNoteEl();
+    anchor.insertAdjacentElement('afterend', p);
+    return p;
+  }
+
   const state = {
     format: 'pdf', imgfmt: 'jpg', size: 'asli', target: null, picked: null, // null = semua / no cap
     base: null,        // { bytes, size } — the real built PDF for current selection
@@ -141,6 +160,11 @@ export function createDownloadSheet(deps) {
     building: false, compressing: false, exporting: false,
     seq: 0,            // invalidates in-flight builds when selection changes
   };
+  // export_sheet_close bookkeeping. `openedAt` is also the "an open is on the
+  // books" flag: null means the close handler has nothing to report.
+  let openedAt = null;
+  let closeHow = null;   // set together with closeSnap by markClose()
+  let closeSnap = null;  // { built, waited } as of the moment the person closed it
 
   // ---- real bytes (built lazily, cached per sheet-open + page selection) ------
   function selectedPages() {
@@ -214,6 +238,16 @@ export function createDownloadSheet(deps) {
     return { bytes, pageNumbers: pages.map((p) => p.sourcePageNum + 1) };
   }
 
+  // Did the big button have something to hand over RIGHT NOW? The same bytes
+  // doExport would reach for, so "built:false" means a tap at this instant would
+  // have waited. PDF: the selected size's bytes (Kompres is a SECOND build, so a
+  // sheet closed while it still runs is not built). Image: the built PDF, or the
+  // locked-PDF fallback that the image path is allowed to use instead. Pure read.
+  function ctaHasBytes() {
+    if (state.format === 'pdf') return !!(state.size === 'kompres' ? state.compressed : state.base);
+    return !!(state.base || imageFallbackSource());
+  }
+
   async function buildBase() {
     const seq = ++state.seq;
     state.base = null;
@@ -228,9 +262,9 @@ export function createDownloadSheet(deps) {
       // callback. Collected on a local so a superseded build can never flag
       // the current one; surfaced at the CTA (doExport), the moment the user
       // actually takes the bytes, not here (the build may still be discarded).
-      const { bytes, fontFallback } = await buildPdfArtifact(subset);
+      const { bytes, fontFallback, covered } = await buildPdfArtifact(subset);
       if (seq !== state.seq) return; // selection changed mid-build
-      state.base = { bytes, size: bytes.length, fontFallback };
+      state.base = { bytes, size: bytes.length, fontFallback, covered };
     } catch (err) {
       console.error(err);
       // ⚠️ KEEP THE ERROR. This is where an export ACTUALLY fails — the build,
@@ -269,6 +303,7 @@ export function createDownloadSheet(deps) {
   async function buildCompressed() {
     if (state.compressed || state.compressing) return;
     const seq = state.seq;
+    let capChanged = false; // see the target check below
     state.compressing = true;
     render();
     try {
@@ -300,6 +335,11 @@ export function createDownloadSheet(deps) {
           quality: COMPRESS_QUALITY, maxDim: COMPRESS_MAXDIM,
         });
       if (seq !== state.seq) return;
+      // WHY: a cap tap while this run was in flight set compressed=null and
+      // called us, but the single-flight guard above returned at once. Storing
+      // this result would hand Unduh a file built for the OLD cap (Otomatis
+      // bytes for a 500 KB portal). Drop it; finally restarts for the new cap.
+      if (target !== state.target) { capChanged = true; return; }
       // reachedTarget is carried through so the UI can be HONEST when we couldn't
       // make the cap. A berkas the user believes is 500 KB but isn't gets silently
       // rejected by the portal — worse than one they know is too big. It is
@@ -325,11 +365,12 @@ export function createDownloadSheet(deps) {
       // makes the unconditional clear safe: the guard prevents a second run
       // while this one is alive.
       state.compressing = false;
-      if (seq === state.seq) {
+      if (seq === state.seq && !capChanged) {
         render();
       } else if (state.format === 'pdf' && state.size === 'kompres' && !state.compressed) {
         // Superseded while Compress is still what the user wants → restart
-        // for the NEW selection (this run's result was for stale pages).
+        // for the NEW selection (this run's result was for stale pages, or
+        // for a cap the user has since changed).
         buildCompressed();
       }
     }
@@ -422,6 +463,17 @@ export function createDownloadSheet(deps) {
     if (anySigned) noteEl.textContent = tr('sheet.signedNote');
     noteEl.hidden = !anySigned || sealSurvivesThisDownload();
 
+    // The covered note (key sheet.coveredNote): what a Tip-Ex hides is still in
+    // a PDF. Known only once the build has run (state.base.covered counts the
+    // rectangles the export really painted), so it appears when the size does.
+    // Format Gambar hides it; Compress hides it too, because that rasterises.
+    const coveredEl = coveredNoteEl();
+    coveredEl.textContent = tr('sheet.coveredNote');
+    coveredEl.hidden = !coveredNoteShows({
+      format: state.format, size: state.size, covered: state.base?.covered,
+      compressedUnchanged: !!state.compressed?.unchanged,
+    });
+
     segSync('#ds-pages', state.picked ? 'some' : 'all');
     el('#ds-all-sub').textContent = tr('sheet.pagesAll', { count: nAll });
     el('#ds-some-sub').textContent = state.picked ? tr('sheet.pagesPicked', { count: n }) : '';
@@ -494,28 +546,77 @@ export function createDownloadSheet(deps) {
   });
 
   el('#ds-cta').addEventListener('click', doExport);
-  el('#ds-close').addEventListener('click', () => modal.close());
-  modal.addEventListener('click', (e) => { if (e.target === modal) modal.close(); });
+  el('#ds-close').addEventListener('click', () => { markClose('x'); modal.close(); });
+  modal.addEventListener('click', (e) => { if (e.target === modal) { markClose('backdrop'); modal.close(); } });
+
+  // ---- export_sheet_close (2026-10-02) ------------------------------------------
+  // THE ONE PLACE A CLOSE IS SEEN: the dialog's own `close` event, which fires
+  // for every way out (our close() calls, Esc, and app.js's popstate close). Wiring the event to each close() call instead would miss
+  // exactly the ones that do not go through this file. Esc is told apart by
+  // `cancel`, which precedes `close` for the Esc key only. Anything that marked
+  // nothing is 'other' (the schema note says what that does and does not mean).
+  //
+  // ⚠️ `built` AND `waited_ms` ARE READ WHEN THE PERSON ACTED, not when the event
+  // lands. A dialog's `close` event is a queued task, not synchronous with
+  // close(): measured here, a build released right after the close finished
+  // BEFORE the event ran, so reading state in the listener reported built:true
+  // for a sheet that was closed with nothing ready. markClose() snapshots at the
+  // moment of the tap/keypress; only a close nothing here marked (app.js's popstate
+  // close, at least) has to be read late, which is the best that path allows.
+  function markClose(how) {
+    closeHow = how;
+    closeSnap = { built: ctaHasBytes(), waited: openedAt === null ? 0 : performance.now() - openedAt };
+  }
+  modal.addEventListener('cancel', () => markClose('escape'));
+  modal.addEventListener('close', () => {
+    if (openedAt === null) return; // not a close of an open we recorded
+    const how = closeHow || 'other';
+    const snap = closeSnap || { built: ctaHasBytes(), waited: performance.now() - openedAt };
+    openedAt = null;
+    closeHow = null;
+    closeSnap = null;
+    tel('export_sheet_close', { how, built: snap.built, waited_ms: durationBucket(snap.waited) });
+  });
 
   async function doExport() {
     if (state.exporting) return;
     state.exporting = true;
     render();
-    const seq = state.seq;
     const t0 = performance.now(); // spec-telemetry.md §3 export.duration — tap to bytes-in-hand
     try {
+      // A BUILD THAT DIED OF A DROPPED SCRIPT IS NOT A VERDICT. buildBase ran
+      // when the sheet opened and kept its error (see its catch); every tap on
+      // Unduh after that re-threw the SAME stored error, so a vendor script
+      // that failed to arrive once (core/vendor.js, flagged `vendorLoadFailed`)
+      // killed the sheet until the user closed and reopened it. Measured on the
+      // rail: five sessions, 2026-09-18 → 09-30; two of them, the failures
+      // stopped the moment the sheet was reopened (bf32bd80, e7306cc1). The tap
+      // now means what it says — try the build again. Only for that flag: any
+      // other error is the file's own verdict and a rebuild would only repeat
+      // it, and toast it twice.
+      if (!state.base && !state.building && state.buildError?.vendorLoadFailed) {
+        await buildBase();
+      }
+      // After the rebuild above: buildBase advances state.seq, and the check
+      // below must compare against the build this tap is actually waiting for.
+      const seq = state.seq;
       // Belt-and-braces: if Compress is selected but its bytes are missing and
       // nothing is computing them (any invalidation path), start it here.
       if (state.format === 'pdf' && state.size === 'kompres' && !state.compressed && !state.compressing) {
         buildCompressed();
       }
       // Any in-flight build: the tap means "when it's ready".
-      while ((state.building || (state.format === 'pdf' && state.size === 'kompres' && (state.compressing || !state.compressed))) && seq === state.seq) {
+      // `!state.compressed` only counts while a base exists to compress: with
+      // no base (a build that failed, e.g. an owner-locked PDF opened on
+      // /kompres-pdf) nothing will ever fill it, and the CTA spun forever with
+      // no failure event. Falling through reaches the rethrow of buildError.
+      while ((state.building || (state.format === 'pdf' && state.size === 'kompres' && (state.compressing || (!state.compressed && state.base)))) && seq === state.seq) {
         await new Promise((r) => setTimeout(r, 120));
       }
       if (seq !== state.seq) return;
       const baseName = deps.getBaseName();
       const n = state.picked ? state.picked.length : deps.getDoc().pages.length;
+      let doneNote = null; // a success note the toast below carries with the file's location
 
       if (state.format === 'pdf') {
         const src = state.size === 'kompres' ? state.compressed : state.base;
@@ -524,8 +625,9 @@ export function createDownloadSheet(deps) {
         // what the rail needs. Without this the catch below can only ever
         // classify our own placeholder, which names nothing.
         if (!src) throw state.buildError || new Error('build missing');
-        // No success toast: the BERES stamp (download chokepoint) is the one voice.
-        deps.download(new Blob([src.bytes], { type: 'application/pdf' }), `${baseName}-pdflokal.pdf`);
+        // No success note of its own: the BERES stamp (download chokepoint) is
+        // the celebration; the toast after the branches only says where it went.
+        deps.download(new Blob([src.bytes], { type: 'application/pdf' }), `${baseName}-pdflokal.pdf`, { whole: !state.picked });
       } else {
         // The built PDF when we have it (it carries the annotations); the raw
         // source otherwise, but only where that is provably the whole truth —
@@ -565,15 +667,18 @@ export function createDownloadSheet(deps) {
         }
         if (files.length === 1) {
           const mime = state.imgfmt === 'png' ? 'image/png' : 'image/jpeg';
-          deps.download(new Blob([files[0].bytes], { type: mime }), files[0].name);
+          deps.download(new Blob([files[0].bytes], { type: mime }), files[0].name, { whole: !state.picked });
         } else {
           main.textContent = tr('sheet.progress.zip');
           await new Promise((r) => setTimeout(r, 30)); // let the label paint before the sync zip
           const zip = zipFiles(files);
-          deps.download(new Blob([zip], { type: 'application/zip' }), `${baseName}-gambar.zip`);
-          deps.toast(tr('sheet.toast.zipDone', { count: n }));
+          deps.download(new Blob([zip], { type: 'application/zip' }), `${baseName}-gambar.zip`, { whole: !state.picked });
+          doneNote = tr('sheet.toast.zipDone', { count: n });
         }
       }
+      // The leave-site guard's "downloaded" mark. Only a whole-document export
+      // counts: a picked subset leaves the other pages' edits unsaved.
+      if (!state.picked) deps.onWholeDocExported?.();
       // A font fell back to Helvetica during the base build — the kept file's
       // text does not look like the preview. Tell the user AFTER the download
       // (the file is already right-or-wrong; the message is a heads-up, not a
@@ -583,9 +688,19 @@ export function createDownloadSheet(deps) {
       // bytes, so the substitution rides along.
       // Ratified by Fauzan 2026-08-14 (PM STATE.md "RATIFIED 2026-08-14").
       if (state.base?.fontFallback) {
-        deps.toast(tr('toast.fontSubstituteResult'));
+        doneNote = tr('toast.fontSubstituteResult');
         tel('failure', { stage: 'export', reason: 'font-fallback', class: 'none', blocked: false });
       }
+      // WHERE THE FILE WENT (founder-approved 2026-11-03): an <a download> saves
+      // silently on most phones, and a first-time user does not know to look in
+      // Download, or on iOS in the Files app. Every successful download says so,
+      // PDF, image and ZIP alike; a failure never reaches here (catch below).
+      // ONE toast, because the toast is a single slot (toast-layer.js): a second
+      // show() replaces the first. So the location is APPENDED to a success note
+      // that fires on the same download. The font heads-up wins over the ZIP
+      // note, as it always did: it was shown second and replaced it.
+      const savedTo = isIOS(globalThis.navigator || {}) ? tr('sheet.toast.savedToIos') : tr('sheet.toast.savedTo');
+      deps.toast(doneNote ? `${doneNote}. ${savedTo}` : savedTo);
       // Richer than the old event: the CHOICES are the product signal now.
       track('download', {
         tool: 'editor-v2',
@@ -611,6 +726,7 @@ export function createDownloadSheet(deps) {
         size: state.size,
         pages_scope: state.picked ? 'some' : 'all',
       });
+      markClose('export'); // read by the `close` listener above
       modal.close();
     } catch (err) {
       console.error(err);
@@ -682,6 +798,9 @@ export function createDownloadSheet(deps) {
         pages: pagesBucket(deps.getDoc().pages.length),
         device: deps.deviceClass(),
       });
+      openedAt = performance.now();
+      closeHow = null;
+      closeSnap = null;
       modal.showModal();
       buildBase(); // truth on the button + pre-warmed bytes for the 90% path
       // buildBase's tail re-runs buildCompressed when size is already 'kompres'.

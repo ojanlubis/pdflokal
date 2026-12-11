@@ -94,6 +94,11 @@ async function run(payload, { queryImpl } = {}) {
   const calls = [];
   const logged = [];
   __setQueryForTests(async (text, params) => {
+    // The rejection counter (api/_rejects.js) rides the same seam. It is NOT a
+    // delivery: `calls` stays "the events inserts", exactly what every assertion
+    // below was written about. tests/core/telemetry-rejects.test.mjs owns the
+    // counter and reads this same seam by SQL target.
+    if (/telemetry_rejects/.test(String(text))) return { rowCount: params.length / 5 };
     calls.push({ text: String(text), params, body: paramsToRows(params) });
     if (queryImpl) return queryImpl();
     return { rowCount: params.length / COLS.length };
@@ -138,6 +143,50 @@ test('DELIVERY: a valid event actually reaches the insert, with its props intact
   // "working" while carrying nothing — the 2026-07 blackout's exact shape.
   assert.equal(rows[0].event, 'doc_open');
   assert.deepEqual(rows[0].props, { text_layer: true, signed: false, pages: '1', device: 'desktop', intent: 'none', display_mode: 'browser' });
+});
+
+// ---- 2026-10-02: the three telemetry gaps. One test per concern, so each can be
+// reverted with its commit. Each proves the SERVER accepts the event (api/t.js
+// validates with the same module) and that the props reach the insert intact.
+async function deliversIntact(events) {
+  const { calls } = await run({ ...VALID, events });
+  assert.equal(calls.length, 1, 'the batch never reached the insert');
+  const rows = calls[0].body;
+  assert.deepEqual(rows.map((r) => r.event), events.map((e) => e.event), 'a new event was dropped by the server');
+  for (let i = 0; i < events.length; i += 1) assert.deepEqual(rows[i].props, events[i].props);
+}
+
+test('DELIVERY (R4): tool_use halaman/extract and extract_export survive api/t.js', async () => {
+  await deliversIntact([
+    { event: 'tool_use', props: { tool: 'halaman', action: 'extract' } },
+    { event: 'extract_export', props: { duration: 450, pages: '2-5', pages_scope: 'some' } },
+  ]);
+});
+
+test('DELIVERY (R5): export_sheet_close survives api/t.js, and an off-enum `how` is dropped, never stored', async () => {
+  await deliversIntact([{ event: 'export_sheet_close', props: { how: 'escape', built: true, waited_ms: 3200 } }]);
+  const { calls } = await run({
+    ...VALID,
+    events: [{ event: 'export_sheet_close', props: { how: 'back-button', built: true, waited_ms: 100 } }],
+  });
+  assert.equal(calls.length, 0, 'an off-schema export_sheet_close reached the database');
+});
+
+test('DELIVERY (0a): zoom_tap survives api/t.js, and a raw (unbucketed) level is dropped', async () => {
+  await deliversIntact([{ event: 'zoom_tap', props: { dir: 'out', level: '200-249', device: 'desktop' } }]);
+  const { calls } = await run({
+    ...VALID,
+    events: [{ event: 'zoom_tap', props: { dir: 'in', level: '2.38', device: 'desktop' } }],
+  });
+  assert.equal(calls.length, 0, 'an unbucketed zoom level reached the database');
+});
+
+test('DELIVERY (merge guard): merge_blocked survives api/t.js, and an off-enum reason or a raw page count is dropped', async () => {
+  await deliversIntact([{ event: 'merge_blocked', props: { reason: 'open_unrebuildable', pages: '6-20' } }]);
+  for (const props of [{ reason: 'corrupt', pages: '2-5' }, { reason: 'open_unrebuildable', pages: 7 }]) {
+    const { calls } = await run({ ...VALID, events: [{ event: 'merge_blocked', props }] });
+    assert.equal(calls.length, 0, 'an off-schema merge_blocked reached the database');
+  }
 });
 
 // ---------------------------------------------------------------------------

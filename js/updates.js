@@ -29,6 +29,195 @@ import { getLocale } from './lib/i18n.js';
 
 export const UPDATES = [
   {
+    id: '2026-12-11-kartu-beranda',
+    date: '2026-12-11',
+    text: 'Edit PDF, Pisah PDF, dan Atur Halaman sekarang langsung ada di beranda.',
+    en: 'Edit PDF, Split PDF and Arrange pages are now right on the home page.',
+    approved: false,
+  },
+  {
+    id: '2026-11-27-font-sendiri',
+    date: '2026-11-27',
+    text: 'Bisa pakai font sendiri: pilih + Font sendiri di daftar font. Filenya nggak diunggah.',
+    en: 'Use your own font: pick + Your own font in the font list. The file is never uploaded.',
+    approved: true, // his "Yes, approve", 2026-11-27
+  },
+  {
+    id: '2026-11-27-edit-like-teks',
+    date: '2026-11-27',
+    text: 'Hasil Edit sekarang bisa dipindah dan diganti font, ukuran, dan warnanya.',
+    en: 'Edited text can now be moved, and its font, size and colour changed.',
+    approved: true, // his "Yes, approve", 2026-11-27
+  },
+  {
+    id: '2026-11-12-drop-picture',
+    date: '2026-11-12',
+    text: 'Gambar yang di-drop sekarang bisa ditaruh di atas halaman, atau jadi halaman baru.',
+    en: 'A picture dropped onto a document can now go on top of the page, or become a new page.',
+    approved: true, // his "Oke, merge pas CI hijau", 2026-11-12
+  },
+  {
+    id: '2026-11-12-align',
+    date: '2026-11-12',
+    text: 'Teks dan Edit paragraf sekarang bisa rata kiri, tengah, atau kanan.',
+    en: 'Text and Edit paragraphs can now be aligned left, center or right.',
+    approved: true, // his "Oke, merge pas CI hijau", 2026-11-12
+  },
+  {
+    id: '2026-11-03-download-where',
+    date: '2026-11-03',
+    text: 'Habis Unduh, sekarang dikasih tahu filenya ada di mana.',
+    en: 'After Download, you now see where the file was saved.',
+    approved: true, // his "Yes, the update lines", 2026-11-03
+  },
+  {
+    id: '2026-11-03-edit-leftover',
+    date: '2026-11-03',
+    text: 'Edit nggak ninggalin tulisan lama di bawah tulisan baru lagi.',
+    en: 'Edit no longer leaves the old words showing under the new ones.',
+    approved: true, // his "Yes, the update lines", 2026-11-03
+  },
+  {
+    id: '2026-11-03-mixed-width',
+    date: '2026-11-03',
+    text: 'PDF yang lebar halamannya beda-beda sekarang kebuka pas di layar, nggak kepotong lagi.',
+    en: 'A PDF whose pages have different widths now opens fitted to the screen, nothing cut off.',
+    approved: true, // his "Yes, the update lines", 2026-11-03
+  },
+  {
+    id: '2026-10-28-scan-font',
+    date: '2026-10-28',
+    text: 'Edit di PDF hasil scan sekarang ikut jenis huruf suratnya, kolom formulir tetap rapi.',
+    en: 'Edit on a scanned PDF now keeps the letter\'s typeface, and form columns stay aligned.',
+    approved: true, // his "ok gas", 2026-11-03
+  },
+  {
+    id: '2026-10-28-scan-offer',
+    date: '2026-10-28',
+    text: 'Edit di halaman hasil scan nggak nanya terus tiap kamu tap. Sekali "Nanti aja", cukup.',
+    en: 'Edit on a scanned page stops asking on every tap. One "Not now" is enough.',
+    approved: true, // his "ok gas", 2026-11-03
+  },
+  {
+    id: '2026-10-23-gambar',
+    date: '2026-10-23',
+    text: 'Di laptop/PC sekarang bisa tempel gambar di halaman (file atau Ctrl+V). Di HP menyusul.',
+    en: 'On a computer you can now put an image on the page (file or Ctrl+V). Phones next.',
+    approved: true, // his handover, decisions 2026-10-23 13:20
+  },
+  {
+    id: '2026-10-23-simpan-editan',
+    date: '2026-10-23',
+    text: 'Editan sekarang tersimpan otomatis di browser ini. Tab ketutup? Buka lagi, lanjut.',
+    en: 'Your edits now save automatically in this browser. Closed the tab? Open it and carry on.',
+    approved: true, // his handover, decisions 2026-10-23 13:20
+  },
+  {
+    id: '2026-10-23-bikin-qr',
+    date: '2026-10-23',
+    text: 'Baru: Bikin QR Code dari link, gratis. Tempel link-nya, unduh QR-nya.', // his ok 2026-10-23
+    en: 'New: make a QR Code from a link, free. Paste the link, download the QR.',
+    approved: true,
+  },
+  {
+    id: '2026-10-11-unduh-sama-layar',
+    date: '2026-10-11',
+    text: 'Hasil Unduh sekarang sama kayak di layar, tulisan dan Tip-Ex nggak turun lagi.',
+    en: 'Your download now matches the screen: text and Tip-Ex no longer shift down.',
+    approved: true, // Fauzan, 2026-10-11
+  },
+  {
+    id: '2026-10-11-putar-semua',
+    date: '2026-10-11',
+    text: 'Putar halaman sekarang ikut muter teks dan TTD di atasnya.',
+    en: 'Turning a page now turns the text and signatures on it too.',
+    approved: true, // Fauzan, 2026-10-11
+  },
+  {
+    id: '2026-10-11-foto-pas',
+    date: '2026-10-11',
+    text: 'Foto dari HP langsung pas di layar, dan PDF-nya nggak bawa lokasi GPS foto lagi.',
+    en: "A phone photo opens fitted to the screen, and its PDF no longer carries the photo's GPS.",
+    approved: true, // Fauzan, 2026-10-11
+  },
+  {
+    id: '2026-10-11-ganti-aman',
+    date: '2026-10-11',
+    text: 'Kalau file baru gagal dibuka, dokumen yang lagi kamu edit tetap aman.',
+    en: "If a new file fails to open, the document you're editing stays.",
+    approved: true, // Fauzan, 2026-10-11
+  },
+  {
+    id: '2026-10-07-paste-dari-luar',
+    date: '2026-10-07',
+    text: 'Sekarang kamu bisa paste gambar atau teks dari aplikasi lain ke halaman pakai Ctrl+V.',
+    en: 'You can now paste an image or text from another app onto the page with Ctrl+V.',
+    approved: true, // Fauzan, 2026-10-07
+  },
+  {
+    id: '2026-10-07-zoom-keyboard',
+    date: '2026-10-07',
+    text: 'Ctrl+plus dan Ctrl+minus nge-zoom halaman PDF-nya. Tahan spasi sambil drag buat geser.',
+    en: 'Ctrl+plus and Ctrl+minus zoom the PDF page. Hold Space and drag to move around.',
+    approved: true, // Fauzan, 2026-10-07
+  },
+  {
+    id: '2026-10-07-ctrl-s-unduh',
+    date: '2026-10-07',
+    text: 'Ctrl+S langsung buka Unduh.',
+    en: 'Ctrl+S opens Download.',
+    approved: true, // Fauzan, 2026-10-07
+  },
+  {
+    id: '2026-10-06-tinggalkan-tab',
+    date: '2026-10-06',
+    text: 'Browser sekarang ngingetin kamu kalau mau nutup tab sebelum editan diunduh.',
+    en: "Your browser now warns you before closing a tab with edits you haven't downloaded.",
+    approved: true, // Fauzan, 2026-10-06
+  },
+  {
+    id: '2026-10-06-copy-paste',
+    date: '2026-10-06',
+    text: 'Sekarang kamu bisa copy-paste teks, tip-ex, dan tanda tangan pakai Ctrl+C dan Ctrl+V.',
+    en: 'You can now copy and paste text, whiteout and signatures with Ctrl+C and Ctrl+V.',
+    approved: true, // Fauzan, 2026-10-06
+  },
+  {
+    id: '2026-10-06-ctrl-b-i',
+    date: '2026-10-06',
+    text: 'Ctrl+B dan Ctrl+I sekarang bikin teks tebal dan miring.',
+    en: 'Ctrl+B and Ctrl+I now make text bold and italic.',
+    approved: true, // Fauzan, 2026-10-06
+  },
+  {
+    id: '2026-10-02-hapus-tulisan-asli',
+    date: '2026-10-02',
+    text: 'Sekarang kamu bisa hapus tulisan asli PDF: nyalain Hapus, terus tap barisnya.',
+    en: "You can now delete the PDF's own text: turn on Delete, then tap the line.",
+    approved: true, // Fauzan, 2026-10-02
+  },
+  {
+    id: '2026-10-02-gabung-cek-awal',
+    date: '2026-10-02',
+    text: 'Gabung PDF sekarang ngasih tahu dari awal kalau ada file yang nggak bisa digabung.',
+    en: "Merge now tells you right away when a file can't be merged.",
+    approved: true, // Fauzan, 2026-10-02
+  },
+  {
+    id: '2026-10-02-unduh-coba-ulang',
+    date: '2026-10-02',
+    text: 'Unduh nggak gagal lagi cuma karena sinyal putus sebentar.',
+    en: 'Download no longer fails just because the signal dropped for a moment.',
+    approved: true, // Fauzan, 2026-10-02
+  },
+  {
+    id: '2026-10-02-kelola-keyboard',
+    date: '2026-10-02',
+    text: 'Tombol Putar, Ekstrak, dan Hapus Halaman di Kelola Halaman sekarang bisa pakai keyboard.',
+    en: 'In Manage Pages, Rotate, Extract and Delete Pages can now be reached with the keyboard.',
+    approved: true, // Fauzan, 2026-10-02
+  },
+  {
     id: '2026-10-02-bahasa-browser',
     date: '2026-10-02',
     text: 'PDFLokal sekarang otomatis terbuka dalam bahasa browser-mu.',

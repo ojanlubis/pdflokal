@@ -25,10 +25,16 @@ export default {
   page: { short: 'Hal {n}' },
   loading: { count: '{n} dari {total} file' },
 
-  // Signature / paraf bar above the page
+  // Gambar (insert a picture) toolbar button. Final 2026-10-23, the seat's call under his handover (decisions 2026-10-23 13:20).
+  tools: {
+    gambar: 'Gambar',
+    gambarTip: 'Tambah gambar ke halaman',
+  },
+
+  // Signature bar above the page
   sigBar: {
-    initialsSelected: 'Paraf terpilih',
     signatureSelected: 'Tanda tangan terpilih',
+    pictureSelected: 'Gambar terpilih',
     armed: 'Pilih tempat untuk menempatkan',
   },
 
@@ -43,17 +49,27 @@ export default {
     armText: 'Pilih tempat untuk menulis',
     armWhiteout: 'Seret di halaman untuk menutup teks',
     armSignature: 'Pilih tempat untuk menempatkan tanda tangan',
-    armInitials: 'Pilih tempat untuk menempatkan paraf',
-    armEdit: 'Edit teks asli, fitur beta. Tap tulisan yang mau kamu ubah',
+    armEdit: 'Edit teks asli. Tap tulisan yang mau kamu ubah',
+    fontNotFont: 'File ini bukan font. Pilih file .ttf atau .otf',
+    fontNoEmbed: 'Lisensi font ini melarang dipakai di PDF',
+    fontCollection: 'File .ttc berisi beberapa font. Pilih satu file .ttf atau .otf',
+    fontTooBig: 'Font ini terlalu besar, maksimal 15 MB',
     armEditShort: 'Tap tulisan yang mau diubah',
     missedText: 'Nggak kena tulisan, tap tepat di teksnya ya',
+    // The Edit tool's limits, said at the moment the person hits them. His
+    // wording, approved 2026-10-03.
+    notText: 'Nggak ada teks di situ. Kalau gambar, pakai Tip-Ex.',
+    lineNoWrap: 'Baris ini nggak bisa turun, jadi melebar ke samping.',
+    armEditLocked: 'PDF ini dikunci, hasil edit nggak bisa diunduh.',
+    armEditSigned: 'Ada meterai/TTD digital. Kalau diedit, jadi nggak sah.',
+    charRefused: '"{ch}" nggak bisa ditulis, font-nya nggak punya.',
     noReadableText: 'Nggak ada tulisan yang kebaca',
     scanFailed: 'Gagal scan, coba lagi ya',
     scanNotEditable: 'Halaman ini hasil scan/foto, teksnya belum bisa diedit',
     pickObject: 'Pilih objek yang mau dihapus',
     preparing: 'Sebentar, lagi disiapkan',
     fontSubstituteResult: 'Sebagian teks memakai font pengganti yang mirip di file hasil',
-    fontSubstituteChar: 'Huruf ini memakai font pengganti yang mirip',
+    fontSubstituteChar: 'Font aslinya nggak bisa dipakai, diganti yang mirip.',
     // Rung D, the whole-paragraph edit: said once at commit, when the grown paragraph
     // now overlaps the text below it. His wording (2026-10-01). There is no page-bottom
     // refusal: a paragraph may leave the page, and the editor shows it leaving.
@@ -71,6 +87,7 @@ export default {
     openFailedAll: 'Nggak ada file yang bisa dibuka, mungkin kosong atau rusak',
     openFailed: 'Gagal membuka file',
     skipped: '{count} file dilewati, kosong atau rusak',
+    mergeBlocked: 'PDF yang terbuka ini nggak bisa digabung dengan file lain',
     merged: 'Dijepit jadi satu, sekarang {count} halaman',
     addMoreFiles: 'Tambah file lainnya lewat menu File di kiri atas',
   },
@@ -85,8 +102,11 @@ export default {
       unknown: 'Waduh, gagal membuat file',
     },
     signedNote: 'Dokumen ini punya meterai atau tanda tangan digital. Kalau disimpan dari sini, segelnya rusak dan dokumen bisa gagal diverifikasi. File aslimu nggak berubah.',
+    // Shown beside signedNote when a Tip-Ex (or an Edit/Hapus whose cut fell back
+    // to a cover) is painted over text that stays in the PDF. PDF format only.
+    coveredNote: 'Yang ditutup masih ada di file. Buat isi rahasia, unduh sebagai Gambar.',
     auto: 'Otomatis',
-    compressFailed: 'Kompres gagal, saya pakai ukuran asli ya',
+    compressFailed: 'Kompres gagal, pakai ukuran asli ya',
     meta: '{name}.pdf · {count} hal',
     pagesAll: '{count} halaman',
     pagesPicked: '{count} dipilih',
@@ -121,7 +141,13 @@ export default {
       alreadySmallest: 'udah paling kecil, nggak bisa dikompres lagi tanpa merusak',
       originalSize: 'ukuran asli',
     },
-    toast: { zipDone: 'Selesai! {count} gambar dibungkus jadi satu ZIP' },
+    toast: {
+      zipDone: 'Selesai! {count} gambar dibungkus jadi satu ZIP',
+      // Where the downloaded file went (founder-approved 2026-11-03). iOS saves
+      // an <a download> into the Files app, everywhere else into Downloads.
+      savedTo: 'File-nya ada di folder Download.',
+      savedToIos: 'File-nya ada di app File, folder Unduhan.',
+    },
   },
 
   // Dropzone + Kelola Halaman wording by the user's job (js/v2/intent-copy.js)
@@ -147,7 +173,7 @@ export default {
     },
     kompres: {
       dzTitle: 'Seret PDF yang mau dikompres',
-      dzHint: 'Ukuran hasilnya saya tunjukkan sebelum kamu unduh',
+      dzHint: 'Ukuran hasilnya kelihatan dulu sebelum kamu unduh',
     },
     ttd: {
       dzTitle: 'Seret PDF yang mau ditandatangani',
@@ -247,12 +273,12 @@ export default {
     ask: 'Gimana hasil editnya?',
     up: 'Bagus',
     down: 'Kurang pas',
-    thanks: 'Makasih, masukanmu ngebantu saya 🙏',
+    thanks: 'Makasi masukannyaa, ngebantu banget 🙏',
     noteQuestion: 'Apa yang kurang pas?',
     notePlaceholder: 'isi feedback biar kita bisa improve',
     noteLabel: 'Ceritakan apa yang kurang pas',
-    askTitle: 'Boleh saya minta dua potongan ini?',
-    askSub: 'Sebelum dan sesudahnya, biar saya bisa analisis fiturnya kurang di mana. Nggak ada isi file lain.',
+    askTitle: 'Boleh minta dua potongan ini?',
+    askSub: 'Sebelum dan sesudahnya, biar bisa dicek fiturnya kurang di mana. Nggak ada isi file lain.',
     cropBefore: 'Asli',
     cropAfter: 'Hasil',
     skip: 'Nggak usah',
@@ -292,20 +318,90 @@ export default {
     italic: 'Miring',
     color: 'Warna {color}',
     moreColors: 'Warna lainnya',
+    align: 'Rata paragraf',
+    alignLeft: 'Rata kiri',
+    alignCenter: 'Rata tengah',
+    alignRight: 'Rata kanan',
+    alignJustify: 'Rata kiri-kanan',
+    addFont: '+ Font sendiri…',
   },
 
   // Kelola Halaman sheet (js/v2/page-manager.js)
   pm: {
     page: 'Halaman {n}',
+    // The per-page strip (js/v2/page-strip.js). rotate/delete reuse the bulk bar's
+    // own words ("Putar", "Hapus Halaman"); moveUp/moveDown are new.
+    moveUp: 'Pindah ke atas',
+    moveDown: 'Pindah ke bawah',
+    rotate: 'Putar',
+    delete: 'Hapus Halaman',
     use: 'Pakai ({n})',
     selected: '{count} dipilih',
+    // The [+] tile at the end of the grid (merge more files from the sheet).
+    add: 'Tambah PDF',
     deleted: '{count} halaman dihapus. Salah? Tinggal Undo',
+  },
+
+  // "Samakan lebar" (js/v2/even-widths.js, page-manager.js), the seat's copy
+  // for the founder's rulings of 2026-11-03; the dialog body is his own words.
+  even: {
+    title: 'Lebar halamannya beda-beda',
+    body: 'Ukuran lebar halaman beda-beda. Mau disamakan? Lebarnya akan mengikuti halaman pertama semua. Isi halaman ikut menyesuaikan.',
+    go: 'Samakan lebar',
+    later: 'Nanti aja',
+    done: 'Lebar halaman sudah disamakan.',
+    restore: 'Kembalikan',
+    rowMixed: 'Lebar halaman beda-beda',
+    rowEvenOut: 'Samakan',
+    rowEvened: 'Lebar halaman sudah disamakan',
   },
 
   // The bug-report card (js/v2/bug-report-prompt.js): the founder's own words
   bugPrompt: {
     small: 'Halo user PDFLokal',
-    big: 'Mohon kabarin saya ya kalo ada bug, di sini',
+    big: 'Kabarin kalo ada bug yaa, di sini',
+  },
+
+  // The feature vote card (js/v2/feature-vote.js, v2 2026-10-06). Every word on it
+  // is here; the markup in index.html is a skeleton. Strings marked
+  // DRAFT-APPROVED-BY-HIM are his, verbatim (his spelling and line breaks, do not
+  // "fix"). Every other string is a DRAFT: the seat wrote it through the
+  // copywriting skill, reference/vote-v2-copy-draft-2026-10-06.md, and he edits.
+  featureVote: {
+    // DRAFT-APPROVED-BY-HIM (step 1, his words verbatim, 2026-10-06 evening: spelling and
+    // lowercase are his; the header he typed "PDF Lokal", the brand is written PDFLokal)
+    inviteTitle: 'Voting Fitur PDFLokal',
+    invite: 'Halo guyss. Mau bikin fitur baru tp bingung apaan. Bantu voting doong. terimakasii',
+    start: 'Pilih fitur', // DRAFT
+    later: 'Nanti aja', // DRAFT
+    title: 'Fitur apa yang kamu butuh?', // DRAFT
+    hint: 'Pilih maksimal 3', // DRAFT
+    picked: '{n} dari {max} dipilih', // DRAFT
+    idea: 'Belum ada di sini? Tulis aja', // DRAFT
+    send: 'Kirim pilihan', // DRAFT
+    failed: 'Pilihanmu belum terkirim. Coba lagi ya.', // DRAFT: shown when the ballot was refused or could not reach the server
+    // DRAFT-APPROVED-BY-HIM (the after-vote line: thanks AND the promise to tell them here)
+    thanks: 'Makasi votingnyaa. Kalo udah jadi nnti dikabarin di sini yaa',
+    top: 'Paling banyak dipilih:', // DRAFT
+    close: 'Tutup', // DRAFT
+    // DRAFT-APPROVED-BY-HIM (round 2, 2026-10-23: the founder's own words, final)
+    badgeWip: 'Lagi dikerjakan',
+    // DRAFT-APPROVED-BY-HIM (round 2, 2026-10-23: his word, for an option that is done; FEATURE_STATUS in js/core/features.js)
+    badgeShipped: 'Done',
+    // DRAFT: the maker card's one line when a feature this person voted for has shipped (js/core/features.js SHIPPED); the wording is the one he gave the seat on 2026-10-06, not yet read as a card
+    shipped: '{feature} udah jadi nih. Kamu salah satu yang milih ini, makasii',
+    // DRAFT: one label per feature, IN THE ORDER of FEATURES (js/core/features.js)
+    labels: [
+      'PDF ke Word',
+      'PDF ke Excel',
+      'Simpan editan buat dilanjut nanti',
+      'Kunci dan buka PDF yang pakai password',
+      'Isi formulir PDF',
+      'Scan dokumen pakai kamera HP',
+      'Tempel gambar atau logo',
+      'Tambah watermark',
+      'Proses banyak file sekaligus', // final 2026-10-23, the seat under his handover
+    ],
   },
 
   // Page placeholder before a page is rendered (js/render/page-view.js)
@@ -320,5 +416,42 @@ export default {
   theme: {
     toLight: 'Ganti ke mode terang',
     toDark: 'Ganti ke mode gelap',
+  },
+
+  // "Simpan editan" (js/v2/saved-docs-ui.js, js/v2/saved-session.js, app.js).
+  // Final 2026-10-23: the seat's copy pass under his handover (decisions 2026-10-23 13:20).
+  saved: {
+    menuSave: 'Simpan editan',
+    menuSaveTip: 'Simpan di browser ini, biar bisa dibuka lagi',
+    menuList: 'Editan tersimpan',
+    menuListTip: 'Buka atau hapus editan yang kamu simpan',
+    saved: 'Tersimpan di browser ini',
+    savedSafari: 'Tersimpan di browser ini. Safari menghapusnya kalau 7 hari nggak dibuka.',
+    updated: 'Perubahan tersimpan',
+    failQuota: 'Penyimpanan browser penuh, editan nggak bisa disimpan',
+    failBlocked: 'Browser ini menolak penyimpanan. Kalau lagi mode privat, coba di tab biasa.',
+    failOther: 'Editan nggak bisa disimpan. Coba lagi ya.',
+    openFail: 'Editan itu nggak bisa dibuka',
+    askTitle: 'Lanjutkan editan terakhir?',
+    askBody: 'Editanmu tersimpan otomatis di browser ini, nggak diupload.',
+    askWhen: '{name}, diedit {when}',
+    askOpen: 'Buka lagi',
+    askLater: 'Nanti aja',
+    askAll: 'Lihat semua',
+    listTitle: 'Editan tersimpan',
+    listClose: 'Tutup',
+    listEmpty: 'Belum ada editan tersimpan.',
+    listManual: 'Yang kamu simpan',
+    listAuto: 'Terakhir dibuka',
+    listPages: '{count} halaman',
+    listOpen: 'Buka',
+    listOpenCopy: 'Buka salinan',
+    listDelete: 'Hapus',
+    listDeleteSure: 'Yakin hapus?',
+    listElsewhere: 'Terbuka di tab lain',
+    listHere: 'Sedang dibuka',
+    listStorage: 'Browser memakai {size} untuk PDFLokal di perangkat ini.',
+    listStorageNote: 'Nggak ada yang diupload. Browser bisa menghapusnya sendiri kapan saja.',
+    listSafari: 'Safari menghapus data situs yang 7 hari nggak dibuka.',
   },
 };

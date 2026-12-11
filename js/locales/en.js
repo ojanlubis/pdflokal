@@ -18,9 +18,15 @@ export default {
   page: { short: 'Page {n}' },
   loading: { count: '{n} of {total} files' },
 
+  // Gambar (insert a picture) toolbar button. Final 2026-10-23, the seat's call under his handover (decisions 2026-10-23 13:20).
+  tools: {
+    gambar: 'Image',
+    gambarTip: 'Add an image to the page',
+  },
+
   sigBar: {
-    initialsSelected: 'Initials selected',
     signatureSelected: 'Signature selected',
+    pictureSelected: 'Image selected',
     armed: 'Pick a spot to place',
   },
 
@@ -33,17 +39,25 @@ export default {
     armText: 'Pick a spot to write',
     armWhiteout: 'Drag on the page to cover text',
     armSignature: 'Pick a spot to place the signature',
-    armInitials: 'Pick a spot to place the initials',
-    armEdit: 'Edit original text, a beta feature. Tap the text you want to change',
+    armEdit: 'Edit original text. Tap the text you want to change',
+    fontNotFont: 'This file is not a font. Pick a .ttf or .otf file',
+    fontNoEmbed: "This font's licence forbids using it in a PDF",
+    fontCollection: 'A .ttc file holds several fonts. Pick a single .ttf or .otf file',
+    fontTooBig: 'This font is too big, 15 MB at most',
     armEditShort: 'Tap the text you want to change',
     missedText: 'Missed the text. Tap right on it',
+    notText: "No text there. If it's a picture, use Whiteout.",
+    lineNoWrap: "This line can't wrap, so it runs wider.",
+    armEditLocked: "This PDF is locked, edits can't be downloaded.",
+    armEditSigned: 'Has a digital signature or e-stamp. Editing voids it.',
+    charRefused: '"{ch}" can\'t be written, the font doesn\'t have it.',
     noReadableText: 'No readable text found',
     scanFailed: 'Scan failed. Try again',
     scanNotEditable: "This page is a scan or photo, so its text can't be edited yet",
     pickObject: 'Pick the object you want to delete',
     preparing: 'One moment, getting ready',
     fontSubstituteResult: 'Some text uses a similar substitute font in the saved file',
-    fontSubstituteChar: 'This character uses a similar substitute font',
+    fontSubstituteChar: "Original font can't be reused, so a lookalike is used.",
     blockGrew: 'The paragraph is now longer than before and overlaps the text below it.',
     extractDone: {
       one: 'Done. {count} page extracted into a new PDF',
@@ -67,6 +81,7 @@ export default {
       one: "{count} file skipped, it's empty or damaged",
       other: "{count} files skipped, they're empty or damaged",
     },
+    mergeBlocked: "The open PDF can't be combined with other files",
     merged: {
       one: 'Merged, now {count} page',
       other: 'Merged, now {count} pages',
@@ -83,6 +98,7 @@ export default {
       unknown: "Couldn't create the file",
     },
     signedNote: "This document has a meterai (Indonesian stamp duty seal) or a digital signature. If you save it from here, the seal breaks and the document may fail verification. Your original file doesn't change.",
+    coveredNote: 'Covered text is still in the file. For anything private, download as Image.',
     auto: 'Auto',
     compressFailed: 'Compress failed, using the original size',
     meta: {
@@ -131,6 +147,8 @@ export default {
         one: 'Done. {count} image packed into one ZIP',
         other: 'Done. {count} images packed into one ZIP',
       },
+      savedTo: 'Saved to your Downloads folder.',
+      savedToIos: 'Saved to the Files app, in Downloads.',
     },
   },
 
@@ -292,21 +310,77 @@ export default {
     italic: 'Italic',
     color: 'Color {color}',
     moreColors: 'More colors',
+    align: 'Paragraph alignment',
+    alignLeft: 'Align left',
+    alignCenter: 'Center',
+    alignRight: 'Align right',
+    alignJustify: 'Justify',
+    addFont: '+ Your own font…',
   },
 
   pm: {
     page: 'Page {n}',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    rotate: 'Rotate',
+    delete: 'Delete page',
     use: 'Use ({n})',
     selected: '{count} selected',
+    add: 'Add PDF',
     deleted: {
       one: '{count} page deleted. Wrong one? Just Undo',
       other: '{count} pages deleted. Wrong ones? Just Undo',
     },
   },
 
+  even: {
+    title: 'Pages have different widths',
+    body: "The pages have different widths. Even them out? Every page will follow the first page's width, and its content adjusts with it.",
+    go: 'Even widths',
+    later: 'Not now',
+    done: 'Page widths evened.',
+    restore: 'Restore',
+    rowMixed: 'Pages have different widths',
+    rowEvenOut: 'Even out',
+    rowEvened: 'Page widths evened',
+  },
+
   bugPrompt: {
     small: 'Hello, PDFLokal user',
     big: 'Please let me know about any bugs, here',
+  },
+
+  // The feature vote card. Written from the same facts as id.js, not translated word
+  // for word; all DRAFT until he reads them (the step-1 and after-vote lines follow
+  // his casual tone: his Indonesian is the source).
+  featureVote: {
+    inviteTitle: 'Feature vote',
+    invite: "Hey guys. I want to build a new feature but I can't decide what. Help me vote pleaseee. thankss",
+    start: 'Pick features',
+    later: 'Maybe later',
+    title: 'Which features do you need?',
+    hint: 'Pick up to 3',
+    picked: '{n} of {max} picked',
+    idea: 'Not here yet? Just write it',
+    send: 'Send my picks',
+    failed: "Your picks didn't go through. Try again.",
+    thanks: "Thanks for votingg. When it's done I'll tell you here ok",
+    top: 'Most picked so far:',
+    close: 'Close',
+    badgeWip: 'In the works', // the seat's English for his 'Lagi dikerjakan', final 2026-10-23 (his handover)
+    badgeShipped: 'Done', // his word, 2026-10-23 (same in both languages)
+    shipped: "{feature} is done. You're one of the people who picked it, thankss",
+    labels: [
+      'PDF to Word',
+      'PDF to Excel',
+      'Save your edits to continue later',
+      'Lock and unlock password-protected PDFs',
+      'Fill in PDF forms',
+      'Scan documents with your phone camera',
+      'Add an image or logo',
+      'Add a watermark',
+      'Process many files at once', // final 2026-10-23, the seat under his handover
+    ],
   },
 
   render: { loading: 'loading…' },
@@ -318,5 +392,42 @@ export default {
   theme: {
     toLight: 'Switch to light mode',
     toDark: 'Switch to dark mode',
+  },
+
+  // "Simpan editan" (js/v2/saved-docs-ui.js, js/v2/saved-session.js, app.js).
+  // Final 2026-10-23: the seat's copy pass under his handover (decisions 2026-10-23 13:20).
+  saved: {
+    menuSave: 'Save edits',
+    menuSaveTip: 'Save in this browser so you can open it again',
+    menuList: 'Saved edits',
+    menuListTip: 'Open or delete the edits you saved',
+    saved: 'Saved in this browser',
+    savedSafari: "Saved in this browser. Safari deletes it if you don't visit for 7 days.",
+    updated: 'Changes saved',
+    failQuota: 'Browser storage is full, your edits could not be saved',
+    failBlocked: 'This browser blocks saving. In a private window, try a normal one.',
+    failOther: 'Your edits could not be saved. Try again.',
+    openFail: 'That saved edit could not be opened',
+    askTitle: 'Continue your last edit?',
+    askBody: 'Your edits were saved automatically in this browser, not uploaded.',
+    askWhen: '{name}, edited {when}',
+    askOpen: 'Reopen',
+    askLater: 'Not now',
+    askAll: 'See all',
+    listTitle: 'Saved edits',
+    listClose: 'Close',
+    listEmpty: 'No saved edits yet.',
+    listManual: 'Saved by you',
+    listAuto: 'Recently opened',
+    listPages: { one: '{count} page', other: '{count} pages' },
+    listOpen: 'Open',
+    listOpenCopy: 'Open a copy',
+    listDelete: 'Delete',
+    listDeleteSure: 'Really delete?',
+    listElsewhere: 'Already open in another tab',
+    listHere: 'Open in this tab',
+    listStorage: 'Your browser uses {size} for PDFLokal on this device.',
+    listStorageNote: 'Nothing is uploaded. The browser may clear it on its own at any time.',
+    listSafari: 'Safari deletes site data after 7 days without a visit.',
   },
 };
