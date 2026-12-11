@@ -49,7 +49,10 @@ jobs:
   e2e:
     needs: changes
     if: always() && (github.event_name != 'pull_request' || needs.changes.outputs.runnable == 'true')
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where Playwright 1.60 has no Chromium build
+    # ("does not support chromium on ubuntu26.04-x64", 2026-12-11). A browser cache hit hid it
+    # until package-lock.json changed the cache key. Unpin once Playwright supports it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
