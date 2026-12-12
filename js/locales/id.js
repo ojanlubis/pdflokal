@@ -82,7 +82,7 @@ export default {
     pickFile: 'Pilih file PDF atau gambar ya',
     tooBig: '"{name}" terlalu besar (maks 100MB)',
     lockedReadOnly: 'PDF ini terkunci, bisa dibaca dan diedit, tapi hasil editnya jadi gambar per halaman', // TODO(copy): draft 2026-12-11
-    openLocked: 'File itu dikunci sandi, jadi nggak bisa dibuka di sini',
+    openLocked: 'File itu dikunci sandi, jadi belum dibuka', // TODO(copy): draft 2026-12-12, shown after Batal on the password box
     openFailedOne: 'File itu nggak bisa dibuka, mungkin kosong atau rusak',
     openFailedAll: 'Nggak ada file yang bisa dibuka, mungkin kosong atau rusak',
     openFailed: 'Gagal membuka file',
@@ -483,6 +483,7 @@ export default {
     failBlocked: 'Browser ini menolak penyimpanan. Kalau lagi mode privat, coba di tab biasa.',
     failOther: 'Editan nggak bisa disimpan. Coba lagi ya.',
     openFail: 'Editan itu nggak bisa dibuka',
+    failLocked: 'File bersandi nggak disimpan di browser. Unduh hasilnya biar editanmu nggak hilang.', // TODO(copy): draft 2026-12-12
     askTitle: 'Lanjutkan editan terakhir?',
     askBody: 'Editanmu tersimpan otomatis di browser ini, nggak diupload.',
     askWhen: '{name}, diedit {when}',

@@ -197,5 +197,10 @@
   "QRIS": "QRIS",
   "QRIS untuk traktir kopi": "QRIS to buy me a coffee",
   "Scan pakai e-wallet atau m-banking kamu.": "Scan with your e-wallet or mobile banking app.",
-  "Usulkan fitur": "Suggest a feature"
+  "Usulkan fitur": "Suggest a feature",
+  "File ini dikunci sandi": "This file is password-protected",
+  "Ketik sandinya": "Type the password",
+  "Sandinya salah. Coba lagi.": "Wrong password. Try again.",
+  "Buka": "Open",
+  "Sandinya cuma dipakai di perangkatmu, nggak dikirim ke mana-mana.": "The password is only used on your device and isn't sent anywhere."
 }
