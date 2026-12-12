@@ -206,7 +206,7 @@
     ]
   },
   "toast.openLocked": {
-    "text": "File itu dikunci sandi. Buka pakai sandinya di aplikasi lain, simpan tanpa sandi, lalu buka lagi di sini.",
+    "text": "File itu dikunci sandi, jadi belum dibuka",
     "src": [
       "js/v2/app.js"
     ]
@@ -1378,6 +1378,12 @@
     "text": "Editan itu nggak bisa dibuka",
     "src": [
       "js/v2/saved-docs-ui.js"
+    ]
+  },
+  "saved.failLocked": {
+    "text": "File bersandi nggak disimpan di browser. Unduh hasilnya biar editanmu nggak hilang.",
+    "src": [
+      "js/v2/app.js"
     ]
   },
   "saved.askTitle": {

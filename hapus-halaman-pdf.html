@@ -798,6 +798,20 @@
     /* The primary action needs air above the row of alternatives under it. */
     #scan-offer .hc-row + .hc-row { margin-top: 2px; }
     #hc-go:active, #dc-add:active, #nc-go:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--accent-down); }
+    /* ---- Sandi: the password box (#pw-ask, core/pdf-password.js) ---- */
+    #pw-go { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 0 var(--accent-down); }
+    #pw-go:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--accent-down); }
+    .pw-sheet .pw-file { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+    .pw-label { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: -6px; }
+    .pw-input {
+      min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 16px; /* 16px: iOS zooms into anything smaller */
+      border: 1.5px solid var(--line); background: var(--bg); color: var(--ink);
+    }
+    .pw-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+    .pw-input[aria-invalid="true"] { border-color: var(--accent); }
+    .hc-sheet .pw-wrong { color: var(--accent); font-weight: 600; margin: -4px 0 0; }
+    .hc-sheet .pw-note { font-size: 12px; margin: 0; }
+
     /* ---- Samakan lebar: the offer (js/v2/even-widths.js), the scan offer's
        own pattern. The drawing is the muted ink; its arrow the one accent. */
     #even-offer .eo-art { color: var(--muted); display: block; }
@@ -2982,6 +2996,27 @@
         <button id="nc-go">Buka Baru</button>
       </div>
     </div>
+  </dialog>
+
+  <!-- A PDF that needs a password to open at all (core/pdf-password.js).
+       Before 2026-12-12 such a file was refused with "dikunci sandi"; Fauzan
+       asked for a box to type the password instead (2026-12-12). The password
+       is used by PDF.js on this device and held in memory only; it is never
+       stored or sent. #pw-file is the file's name, filled by js/v2/app.js.
+       COPY IS DRAFT (TODO(copy): draft 2026-12-12), the words are Fauzan's. -->
+  <dialog id="pw-ask" aria-labelledby="pw-title">
+    <form class="sheet hc-sheet pw-sheet" id="pw-form" method="dialog" autocomplete="off">
+      <h2 id="pw-title">File ini dikunci sandi</h2>
+      <p class="pw-file" id="pw-file"></p>
+      <label class="pw-label" for="pw-input">Ketik sandinya</label>
+      <input class="pw-input" type="password" id="pw-input" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pw-wrong pw-note">
+      <p class="pw-wrong" id="pw-wrong" role="alert" hidden>Sandinya salah. Coba lagi.</p>
+      <div class="hc-row">
+        <button type="button" id="pw-cancel">Batal</button>
+        <button type="submit" id="pw-go">Buka</button>
+      </div>
+      <p class="pw-note" id="pw-note">Sandinya cuma dipakai di perangkatmu, nggak dikirim ke mana-mana.</p>
+    </form>
   </dialog>
 
   <!-- Shown when Edit is tapped on a page with no text layer (a scan/photo).
