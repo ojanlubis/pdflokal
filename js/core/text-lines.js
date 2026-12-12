@@ -525,6 +525,14 @@ export function resolveTap(lines, x, y, minHit) {
   let bestCenterDist = Infinity;
 
   for (const line of lines) {
+    // Cheap reject first. clampedGrowth only ever SHRINKS each side from the
+    // full (minHit - size) / 2, so a point outside the fully grown box can
+    // never be inside the clamped one. Without this, every hover frame ran
+    // clampedGrowth (a loop over all lines) for every line: about a million
+    // steps per mouse move on a dense 1,000-line table page. Same answer.
+    const maxX = Math.max(0, (minHit - line.w) / 2);
+    const maxY = Math.max(0, (minHit - line.h) / 2);
+    if (x < line.x - maxX || x > line.x + line.w + maxX || y < line.y - maxY || y > line.y + line.h + maxY) continue;
     const grow = clampedGrowth(line, lines, minHit);
     const bx0 = line.x - grow.left;
     const bx1 = line.x + line.w + grow.right;

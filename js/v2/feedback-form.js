@@ -52,8 +52,11 @@
  * own words. Do not tidy his lowercase or his spelling of "terimakasih" — they
  * are his. Any change to a user-visible word here needs him again.
  */
-import { feedback } from './telemetry.js';
+import { feedback, tel } from './telemetry.js';
 import { SHOT_MAX_DIM, SHOT_DATA_URL_PREFIX, validateShot } from '../core/feedback-shot.js';
+import { initHelpHint, resetHelpHint } from './help-hint.js';
+import { isBareBugNote } from '../core/bug-note.js';
+import { t as tr } from '../lib/i18n.js';
 
 const NOTE_MAX = 500;
 
@@ -67,6 +70,8 @@ let sendEl = null;
 let thumbUp = null;
 let thumbDown = null;
 let closeTimer = 0;     // the post-send auto-close; cleared on every reset
+let bugEl = null;       // #fb-bug, the second ask on a bare "bug" note
+let bugAsked = false;   // asked once this opening; the next Kirim always sends
 
 function setRating(next) {
   rating = next;
@@ -76,6 +81,8 @@ function setRating(next) {
   if (thumbUp) thumbUp.setAttribute('aria-pressed', String(next === 'up'));
   if (thumbDown) thumbDown.setAttribute('aria-pressed', String(next === 'down'));
   if (sendEl) sendEl.disabled = !next;
+  // The bare-"bug" ask belongs to a thumbs-down; switching away takes it down.
+  if (next !== 'down') hideBugAsk();
 }
 
 function clearShot() {
@@ -94,6 +101,8 @@ function reset() {
   // the dialog opens — the user would be re-consenting to something they had
   // already backed out of, without being asked again.
   clearShot();
+  resetHelpHint();
+  hideBugAsk();
   setRating(null);
   const body = dlg && dlg.querySelector('.fb-body');
   const done = dlg && dlg.querySelector('.fb-done');
@@ -146,9 +155,42 @@ function onPaste(e) {
   });
 }
 
+function hideBugAsk() {
+  bugAsked = false;
+  if (bugEl) bugEl.hidden = true;
+}
+
+// A thumbs-down note that says only "bug" cannot be fixed or even found, and
+// nothing else ever reaches us about it. So the FIRST Kirim on such a note asks
+// once what they were doing, and keeps everything they typed. The next Kirim
+// sends whatever the box holds, as it is: this asks, it never blocks.
+// A note with no words is not asked about (words are optional here by his rule),
+// and neither is a thumbs-up.
+function askForDetail(note) {
+  if (bugAsked || rating !== 'down' || !bugEl || !isBareBugNote(note)) return false;
+  bugAsked = true;
+  const ask = bugEl.querySelector('#fb-bug-ask');
+  const more = bugEl.querySelector('#fb-bug-more');
+  if (ask) ask.textContent = tr('bugNote.ask');
+  if (more) more.textContent = `${tr('bugNote.example')} ${tr('bugNote.sendAnyway')}`;
+  bugEl.hidden = false;
+  tel('bug_note', { where: 'form', action: 'asked' });
+  if (noteEl) {
+    noteEl.focus();
+    // The cursor goes after what they wrote, so the next words add to it.
+    const end = noteEl.value.length;
+    try { noteEl.setSelectionRange(end, end); } catch { /* not every input type allows it */ }
+  }
+  return true;
+}
+
 function send() {
   if (!rating) return;                       // guard: the button is disabled, but never trust the view
   const note = noteEl ? noteEl.value : '';
+  if (askForDetail(note)) return;
+  if (bugAsked) {
+    tel('bug_note', { where: 'form', action: isBareBugNote(note) ? 'sent_bare' : 'detailed' });
+  }
   // `sample` is ALWAYS null from here — the crop pair belongs to
   // edit-feedback.js and this module has never owned one. `shot` is the pasted
   // screenshot, and it is the only image this file can produce.
@@ -174,6 +216,7 @@ export function initFeedbackForm() {
   if (!dlg || !open) return;                 // SEO pages that drop the footer simply have no channel
 
   noteEl = dlg.querySelector('#fb-note');
+  bugEl = dlg.querySelector('#fb-bug');
   sendEl = dlg.querySelector('#fb-send');
   thumbUp = dlg.querySelector('#fb-up');
   thumbDown = dlg.querySelector('#fb-down');
@@ -195,6 +238,9 @@ export function initFeedbackForm() {
   if (cancel) cancel.addEventListener('click', () => dlg.close());
 
   if (noteEl) noteEl.setAttribute('maxlength', String(NOTE_MAX));
+  // A "how do I" note gets its answer under the box while it is typed
+  // (js/v2/help-hint.js). It reads the note in place and sends nothing.
+  initHelpHint(dlg, noteEl);
 
   shotEl = dlg.querySelector('#fb-shot');
   shotImg = dlg.querySelector('#fb-shot-img');
