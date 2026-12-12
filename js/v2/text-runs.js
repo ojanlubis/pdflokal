@@ -33,8 +33,15 @@ import { displayFrameKey } from '../core/page-rotation.js';
 // in the editor, not a second guessed number.
 export const MIN_HIT = 22;
 
-export function createTextRunIndex({ getDoc }) {
-  const docCache = new Map(); // sourceId -> Promise<pdf.js document>
+// getSharedPdf(sourceId) -> Promise<pdf.js document> | null: the rasterizer's
+// own parse of the source (core/import.js getSourcePdf). WHY: the editor parsed
+// every PDF once to draw it and AGAIN here the first time a text tool touched
+// it, so a big file sat in memory twice. When the rasterizer has the document,
+// read text from that one; its lifetime is the rasterizer's, so destroy() below
+// never closes it. The local cache is only the fallback (no rasterizer yet, and
+// the core tests).
+export function createTextRunIndex({ getDoc, getSharedPdf = null }) {
+  const docCache = new Map(); // sourceId -> Promise<pdf.js document>, OURS only
   // Both caches hold { frame, promise }: an entry measured in another display
   // frame (core/page-rotation.js displayFrameKey) is stale and re-extracted.
   const runCache = new Map(); // page.id  -> { frame, promise: Promise<Run[]> }
@@ -45,6 +52,8 @@ export function createTextRunIndex({ getDoc }) {
   const pageOf = (pageId) => getDoc().pages.find((p) => p.id === pageId) || null;
 
   function getPdf(sourceId) {
+    const shared = getSharedPdf ? getSharedPdf(sourceId) : null;
+    if (shared) return shared;
     if (!docCache.has(sourceId)) {
       const source = getSource(getDoc(), sourceId);
       docCache.set(

@@ -705,6 +705,12 @@ export function createPageRasterizer(doc, opts = {}) {
       return renderToCanvas(page, scale);
     },
     invalidateEditedPage,
+    // The parsed pdf.js document of a source, shared with the text index
+    // (js/v2/text-runs.js getSharedPdf) so one file is parsed once, not twice.
+    // Owned here: destroy() below closes it, so borrowers must not.
+    getSourcePdf(sourceId) {
+      return getPdf(sourceId);
+    },
     // The page left the streaming window: stop any render still running for it
     // and let pdf.js drop what it cached for drawing it. Bumping renderSeq
     // means a render that had already finished drawing installs nothing on a
