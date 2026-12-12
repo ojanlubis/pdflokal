@@ -1200,7 +1200,12 @@ const EDIT_HIT = { measure: measureTextAnnoWidth, minHit: MIN_HIT };
 // Tap a PRINTED run → cover it with a color-matched Tip-Ex + reopen the same
 // words as an editable text object, pre-selected so typing replaces. One
 // gesture, ONE undo step (recorded here; the editor commit skips its own).
-const textRuns = createTextRunIndex({ getDoc: () => doc });
+// Reads text from the rasterizer's own parse of each PDF (one parse per file,
+// not two); falls back to its own when there is no rasterizer yet.
+const textRuns = createTextRunIndex({
+  getDoc: () => doc,
+  getSharedPdf: (sourceId) => (rasterizer ? rasterizer.getSourcePdf(sourceId) : null),
+});
 
 // ---- Rung S2 — the same gesture on a SCAN (seat spec-edit-dokumen-foto.md) -------
 // text-runs.js coming back empty IS the router: no visible text objects means
