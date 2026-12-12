@@ -796,13 +796,8 @@ stream.attach();
 //      unchanged: nothing here fires unless the user zooms (sharpen.js's
 //      DPR_CAP is what guarantees that), and it changes exactly one page.
 //
-// KNOWN, PRE-EXISTING, NOT FIXED HERE: history.js's snapshot() spread-copies
-// each page, so `raster` rides into the undo stack BY REFERENCE. A Ganti commit
-// made while zoomed therefore pins that commit's high-scale dataUrl in the undo
-// stack (limit 50) even after the live page downgrades. This was already true at
-// RASTER_BASE; sharpening multiplies the per-entry worst case by (scale/2)².
-// Live/fleet memory is untouched — the undo stack is a separate budget nobody
-// has ever bounded by bytes. Flagged for the seat, not fixed in this change.
+// Undo stack: history.js's snapshot() drops `page.raster` (fixed 2026-10-02, see
+// its header), so a sharpened high-scale raster is never pinned by an undo step.
 const SHARPEN_SETTLE_MS = 200; // > viewport.js's settleMs (130): let the stream catch up first
 
 let sharpenTimer = null;
