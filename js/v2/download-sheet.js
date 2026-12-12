@@ -415,9 +415,13 @@ export function createDownloadSheet(deps) {
   }
 
   // ---- render -------------------------------------------------------------------
+  // aria-pressed beside the `on` class: the class only paints the choice, so a
+  // screen reader heard "PDF, button" on every option and never which one was on.
   function segSync(rootId, val) {
     for (const b of el(rootId).querySelectorAll('button')) {
-      b.classList.toggle('on', b.dataset.v === val);
+      const on = b.dataset.v === val;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
     }
   }
 
@@ -447,6 +451,7 @@ export function createDownloadSheet(deps) {
       b.dataset.v = v;
       b.innerHTML = `${label}${subHtml ? `<small>${subHtml}</small>` : ''}`;
       if (state.size === v) b.classList.add('on');
+      b.setAttribute('aria-pressed', String(state.size === v));
       b.addEventListener('click', () => {
         state.size = v;
         if (state.format === 'pdf' && v === 'kompres') buildCompressed();
@@ -483,9 +488,14 @@ export function createDownloadSheet(deps) {
       const row = el('#ds-target');
       row.innerHTML = '';
       for (const t of TARGETS) {
+        // A cap the file already meets is not a choice: offering "2 MB" for a
+        // 300 KB file reads as if it would grow. Otomatis and the chosen cap
+        // (a /kompres-pdf-1mb preset, say) always stay.
+        if (t.v !== null && state.target !== t.v && state.base && state.base.size <= t.v) continue;
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = t.label;
+        b.setAttribute('aria-pressed', String(state.target === t.v));
         if (state.target === t.v) b.classList.add('on');
         b.addEventListener('click', () => {
           if (state.target === t.v) return;
