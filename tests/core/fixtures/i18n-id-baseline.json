@@ -31,7 +31,7 @@
     ]
   },
   "sigBar.armed": {
-    "text": "Pilih tempat untuk menempatkan",
+    "text": "Ketuk halaman buat menaruhnya",
     "src": [
       "js/v2/app.js"
     ]
@@ -61,7 +61,7 @@
     ]
   },
   "toast.armSignature": {
-    "text": "Pilih tempat untuk menempatkan tanda tangan",
+    "text": "Ketuk halaman buat menaruh tanda tangan",
     "src": [
       "js/v2/app.js"
     ]
@@ -206,7 +206,7 @@
     ]
   },
   "toast.openLocked": {
-    "text": "File itu dikunci sandi, jadi nggak bisa dibuka di sini",
+    "text": "File itu dikunci sandi. Buka pakai sandinya di aplikasi lain, simpan tanpa sandi, lalu buka lagi di sini.",
     "src": [
       "js/v2/app.js"
     ]
@@ -242,7 +242,7 @@
     ]
   },
   "toast.merged": {
-    "text": "Dijepit jadi satu, sekarang {count} halaman",
+    "text": "Digabung jadi satu, sekarang {count} halaman",
     "src": [
       "js/v2/app.js"
     ]
