@@ -382,6 +382,22 @@ export default {
     close: 'Tutup',
   },
 
+  // The answer to a "how do I" note in the feedback form (js/v2/help-hint.js).
+  // TODO(copy): every string here is a DRAFT for Fauzan. `unduh` is followed by
+  // sheet.toast.savedTo (or savedToIos), his existing line, so it is not repeated.
+  help: {
+    unduh: 'Tekan Unduh di kanan atas, lalu pilih formatnya.',
+    foto: 'Pilih fotonya, lalu tap di halaman tempat foto itu mau ditaruh.',
+    ukuran: 'Tap teksnya, lalu tarik titik di pojok kanan bawahnya.',
+    geser: 'Tarik teksnya ke tempat yang kamu mau.',
+    isi: 'Pilih Teks di atas, lalu tap di tempat yang mau diisi.',
+    act: {
+      unduh: 'Unduh',
+      foto: 'Pilih foto',
+      isi: 'Pakai Teks',
+    },
+  },
+
   // The bug-report card (js/v2/bug-report-prompt.js): the founder's own words
   // The second ask on a thumbs-down note that says only "bug"
   // (js/core/bug-note.js; js/v2/feedback-form.js and js/v2/edit-feedback.js).

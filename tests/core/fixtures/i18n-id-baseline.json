@@ -467,13 +467,15 @@
   "sheet.toast.savedTo": {
     "text": "File-nya ada di folder Download.",
     "src": [
-      "js/v2/download-sheet.js"
+      "js/v2/download-sheet.js",
+      "js/v2/help-hint.js"
     ]
   },
   "sheet.toast.savedToIos": {
     "text": "File-nya ada di app File, folder Unduhan.",
     "src": [
-      "js/v2/download-sheet.js"
+      "js/v2/download-sheet.js",
+      "js/v2/help-hint.js"
     ]
   },
   "intent.gabung.dzTitle": {
@@ -1652,6 +1654,54 @@
     "text": "Tutup",
     "src": [
       "js/v2/aware-card.js"
+    ]
+  },
+  "help.unduh": {
+    "text": "Tekan Unduh di kanan atas, lalu pilih formatnya.",
+    "src": [
+      "js/v2/help-hint.js"
+    ]
+  },
+  "help.foto": {
+    "text": "Pilih fotonya, lalu tap di halaman tempat foto itu mau ditaruh.",
+    "src": [
+      "js/v2/help-hint.js"
+    ]
+  },
+  "help.ukuran": {
+    "text": "Tap teksnya, lalu tarik titik di pojok kanan bawahnya.",
+    "src": [
+      "js/v2/help-hint.js"
+    ]
+  },
+  "help.geser": {
+    "text": "Tarik teksnya ke tempat yang kamu mau.",
+    "src": [
+      "js/v2/help-hint.js"
+    ]
+  },
+  "help.isi": {
+    "text": "Pilih Teks di atas, lalu tap di tempat yang mau diisi.",
+    "src": [
+      "js/v2/help-hint.js"
+    ]
+  },
+  "help.act.unduh": {
+    "text": "Unduh",
+    "src": [
+      "js/v2/help-hint.js"
+    ]
+  },
+  "help.act.foto": {
+    "text": "Pilih foto",
+    "src": [
+      "js/v2/help-hint.js"
+    ]
+  },
+  "help.act.isi": {
+    "text": "Pakai Teks",
+    "src": [
+      "js/v2/help-hint.js"
     ]
   },
   "sheet.lockedNote": {
