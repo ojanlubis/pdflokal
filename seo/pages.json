@@ -578,7 +578,7 @@
         "Seret PDF-mu ke kotak di atas.",
         "Ada kata yang salah di teks yang sudah tercetak? Ketuk <strong>Edit</strong>, lalu ketuk barisnya dan ketik penggantinya.",
         "Mau menambahkan tulisan baru? Ketuk <strong>Teks</strong>, lalu ketuk tempat di halaman untuk mulai menulis. Ukuran, tebal, dan warna huruf bisa diatur.",
-        "Perlu menutup tulisan tanpa menggantinya? Ketuk <strong>Tipe-X</strong>, lalu seret di atas bagian yang mau ditutup. Setelah beres, ketuk Unduh."
+        "Perlu menutup tulisan tanpa menggantinya? Ketuk <strong>Tip-Ex</strong>, lalu seret di atas bagian yang mau ditutup. Setelah beres, ketuk Unduh."
       ],
       "sections": [
         {
@@ -590,7 +590,7 @@
         {
           "h2": "Menutup tulisan yang salah",
           "p": [
-            "Tipe-X menutup bagian yang kamu seret dengan blok putih, persis seperti tip-ex di atas kertas. Berguna untuk membetulkan salah ketik, atau menutup informasi yang tidak perlu dilihat penerima.",
+            "Tip-Ex menutup bagian yang kamu seret dengan blok putih, persis seperti tip-ex di atas kertas. Berguna untuk membetulkan salah ketik, atau menutup informasi yang tidak perlu dilihat penerima.",
             "Perlu diketahui secara jujur: ini menutupi tulisannya secara visual pada hasil akhir. Tulisan aslinya masih ada di dalam file. Untuk data yang benar-benar rahasia, unduh hasilnya sebagai Gambar."
           ]
         },
@@ -615,10 +615,10 @@
           ]
         },
         {
-          "h2": "Kenapa PDFLokal menolak PDF ke Word",
+          "h2": "PDF ke Word, tanpa upload (beta)",
           "p": [
-            "Ini fitur yang paling sering diminta, dan PDFLokal sengaja tidak membuatnya. Mengubah PDF jadi Word yang rapi butuh pemrosesan berat di server, artinya dokumenmu harus diunggah.",
-            "Begitu PDFLokal membangun satu fitur yang butuh unggahan, janji \"filemu tidak pernah pergi ke server\" jadi omong kosong, dan satu-satunya alasan memilih PDFLokal ikut hilang. Lebih baik kehilangan fiturnya daripada kehilangan alasannya."
+            "Ini fitur yang paling sering diminta, dan sekarang ada dalam versi beta. Buka PDF-nya, tekan Unduh, lalu pilih Word.",
+            "Konversinya jalan di perangkatmu sendiri, sama seperti alat lainnya, jadi dokumenmu tetap tidak diunggah ke mana pun. Karena masih beta, tata letaknya kadang bergeser. Kalau hasilnya berantakan, kabarin lewat Ada masukan."
           ]
         }
       ],
@@ -645,7 +645,7 @@
         },
         {
           "q": "Bisa convert PDF ke Word di sini?",
-          "a": "Tidak, dan itu keputusan yang diambil sadar-sadar. Fitur itu butuh server, dan server berarti dokumenmu harus diunggah, yang membatalkan satu-satunya alasan memakai PDFLokal."
+          "a": "Bisa, masih beta. Buka PDF-nya, tekan Unduh, pilih Word. Semuanya diproses di perangkatmu, tidak ada yang diunggah."
         }
       ]
     },

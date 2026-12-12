@@ -1918,8 +1918,16 @@
     .sig-upload-drop {
       display: flex; align-items: center; justify-content: center; min-height: 64px;
       border: 1.5px dashed var(--line); border-radius: 10px; cursor: pointer;
-      color: var(--muted); font-size: 14px;
+      color: var(--muted); font-size: 14px; position: relative;
     }
+    /* The file input stays in the tab order (not `hidden`) so the photo picker
+       can be reached and opened from the keyboard; it is only visually hidden,
+       and the dashed box shows the focus ring for it. */
+    .sig-upload-drop input[type="file"] {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; opacity: 0;
+    }
+    .sig-upload-drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; color: var(--ink); }
     .sig-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); min-height: 32px; }
     .sig-check input { width: 17px; height: 17px; accent-color: var(--accent); }
     .sig-preview { display: flex; justify-content: center; }
@@ -2733,7 +2741,7 @@
       <div class="lp-track"><div class="lp-fill"></div></div>
       <div class="lp-title">Memproses…</div>
       <div class="lp-count" aria-hidden="true" hidden></div>
-      <p class="lp-note">Diproses langsung di HP-mu, nggak diupload ke mana-mana.</p>
+      <p class="lp-note">Diproses langsung di perangkatmu, nggak diupload ke mana-mana.</p>
     </div>
   </div>
   <div id="zoom-ctl">
@@ -3203,11 +3211,11 @@
       </div>
       <div class="sig-pane-draw">
         <canvas id="sig-canvas"></canvas>
-        <button class="btn-ghost sig-inline" id="sig-clear">Ulangi</button>
+        <button class="btn-ghost sig-inline" id="sig-clear">Hapus coretan</button>
       </div>
       <div class="sig-pane-upload" style="display:none">
         <label class="sig-upload-drop">
-          <input type="file" id="sig-file" accept="image/*" hidden>
+          <input type="file" id="sig-file" accept="image/*">
           <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;vertical-align:-3px"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg> Pilih foto tanda tanganmu</span>
         </label>
         <label class="sig-check"><input type="checkbox" id="sig-removebg" checked> Hapus latar putih</label>

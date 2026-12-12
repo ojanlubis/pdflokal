@@ -90,6 +90,8 @@ export function createPageManager(deps) {
     resolve?.(ids);
   }
   sheet.addEventListener('close', () => {
+    // Closed sheet: no tile is near anything any more.
+    if (nearWatch) { nearWatch.disconnect(); nearWatch = null; }
     // Escape / backdrop while picking = cancel, never a dangling promise.
     if (pickResolve) { const r = pickResolve; pickResolve = null; r(null); }
   });
@@ -115,6 +117,7 @@ export function createPageManager(deps) {
     // against the widest page, so an A5 next to an A4 looks like one. Before,
     // every tile filled its column and the two looked identical.
     const widest = Math.max(...doc.pages.map(displayedWidth), 0);
+    resetNearWatch();
     doc.pages.forEach((page, i) => grid.appendChild(renderTile(page, i, widest)));
 
     // [+] add tile — merge more files without leaving the sheet. (Not while
@@ -192,7 +195,7 @@ export function createPageManager(deps) {
     im.className = 'pm-thumb';
     const cached = thumbs.get(page.id);
     if (cached && cached.key === rasterKey(page)) im.style.backgroundImage = `url(${cached.dataUrl})`;
-    else queueThumb(page, im);
+    else whenNear(page, im);
     tile.appendChild(im);
 
     const num = document.createElement('span');
@@ -216,6 +219,45 @@ export function createPageManager(deps) {
   // tiles that were already out of the grid. A rebuild now joins the job already
   // in flight, and the job paints only tiles that are still in the grid.
   const inflight = new Map(); // `${page.id}\n${rasterKey}` -> Set of waiting tile elements
+
+  // WHY only tiles near the grid's visible area: opening Halaman on a 300-page
+  // PDF used to queue a 150px render of every page, one after another, so the
+  // tiles the user was looking at waited behind pages far below the fold and
+  // pdf.js decoded every page even if the sheet closed after a glance. A tile
+  // now asks for its picture when it comes within about one screen of view,
+  // and a queued job whose tiles have all scrolled away again stands down (the
+  // tile asks again if it comes back). Without IntersectionObserver (old
+  // browsers, the core tests' fake DOM) every tile asks at once, as before.
+  let nearWatch = null;
+  const near = new WeakSet();          // thumb elements currently near view
+  const pendingPage = new WeakMap();   // thumb element -> page it still needs
+  function resetNearWatch() {
+    if (nearWatch) nearWatch.disconnect();
+    nearWatch = null;
+    if (typeof IntersectionObserver === 'undefined') return;
+    nearWatch = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const el = e.target;
+        if (!e.isIntersecting) { near.delete(el); continue; }
+        near.add(el);
+        const page = pendingPage.get(el);
+        if (page) queueThumb(page, el);
+      }
+    }, { root: grid, rootMargin: '100% 0px' });
+  }
+  function whenNear(page, el) {
+    if (!nearWatch) { queueThumb(page, el); return; }
+    pendingPage.set(el, page);
+    nearWatch.observe(el);
+  }
+  function painted(el) {
+    pendingPage.delete(el);
+    if (nearWatch) nearWatch.unobserve(el);
+  }
+  // A tile counts as wanted if it is still in the grid and, when we can tell,
+  // near the visible area.
+  const wanted = (el) => el.isConnected && (!nearWatch || near.has(el));
+
   function queueThumb(page, el) {
     const key = rasterKey(page);
     const flightKey = page.id + '\n' + key;
@@ -228,15 +270,19 @@ export function createPageManager(deps) {
         if (!sheet.open) return; // sheet closed mid-queue; skip quietly
         let hit = thumbs.get(page.id);
         if (!hit || hit.key !== key) {
-          // Every tile that asked is gone (deleted, or rebuilt under a newer job):
-          // rendering would be work nobody sees.
-          if (![...targets].some((t) => t.isConnected)) return;
+          // Every tile that asked is gone (deleted, rebuilt under a newer job, or
+          // scrolled far out of view): rendering would be work nobody sees.
+          if (![...targets].some(wanted)) return;
           const issuedKey = rasterKey(page); // read when issued, like rasterize() does
           const t = await deps.getRasterizer().rasterizeThumb(page, { width: 150 });
           hit = { key: issuedKey, dataUrl: t.dataUrl };
           thumbs.set(page.id, hit);
         }
-        for (const t of targets) if (t.isConnected) t.style.backgroundImage = `url(${hit.dataUrl})`;
+        for (const t of targets) {
+          if (!t.isConnected) continue;
+          t.style.backgroundImage = `url(${hit.dataUrl})`;
+          painted(t);
+        }
       } catch { /* tile keeps its blank placeholder */ } finally {
         inflight.delete(flightKey);
       }

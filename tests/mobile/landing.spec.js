@@ -57,7 +57,7 @@ test.describe('landing — mobile', () => {
     await page.setInputFiles('#file-input', FIXTURE);
     await expectFirstPage(page);
     await expect(page.locator('#dl-sheet')).toBeVisible();
-    await expect(page.locator('#ds-size button.on')).toContainText('Compress');
+    await expect(page.locator('#ds-size button.on')).toContainText('Kompres');
   });
 
   test('Kelola Halaman card opens the sheet ready for splitting', async ({ page }) => {
