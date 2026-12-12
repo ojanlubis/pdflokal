@@ -367,6 +367,27 @@ export default {
     close: 'Close',
   },
 
+  // TODO(copy): drafts, see id.js help.
+  help: {
+    unduh: 'Tap Download at the top right, then pick a format.',
+    foto: 'Pick the photo, then tap the spot on the page where it goes.',
+    ukuran: 'Tap the text, then drag the dot at its bottom right corner.',
+    geser: 'Drag the text to where you want it.',
+    isi: 'Pick Text at the top, then tap the spot you want to fill in.',
+    act: {
+      unduh: 'Download',
+      foto: 'Pick a photo',
+      isi: 'Use Text',
+    },
+  },
+
+  // TODO(copy): drafts, his to rewrite (see id.js bugNote).
+  bugNote: {
+    ask: 'So we can fix it: what were you doing, and what went wrong?',
+    example: 'For example: when I downloaded, the text moved down.',
+    sendAnyway: 'Or press Send again to send it as it is.',
+  },
+
   bugPrompt: {
     small: 'Hello, PDFLokal user',
     big: 'Please let me know about any bugs, here',
