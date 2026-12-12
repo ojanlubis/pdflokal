@@ -44,6 +44,7 @@ import { createPageSlot, pageDisplaySize, syncOverlay, textFontCss, applyTextFon
 import { createViewportStream } from '../render/viewport.js';
 import { RASTER_BASE, sharpenScale, maxPixelsFor, imageScaleCap } from '../render/sharpen.js';
 import { createInteraction } from '../render/interaction.js';
+import { keyboardPlacePoint } from '../core/keyboard-place.js';
 import { createFormatBar, formatTarget, blurCommitsDraft } from './format-bar.js';
 import { createTextRunIndex, mapRunFont, MIN_HIT } from './text-runs.js';
 import { createGantiSteer } from './ganti-steer.js';
@@ -2058,45 +2059,7 @@ const interaction = createInteraction({
   // use, and Hapus itself toggles off. NOT the own-object path above, which
   // disarms after one delete.
   onDeleteOriginal: ({ pageId, x, y }) => { void deleteOriginalAt(pageId, x, y); },
-  onPlace: (t, { pageId, x, y }) => {
-    // ONLY the two tools that open an editor, and the restriction is evidence,
-    // not tidiness. onPlace fires AFTER the tap has landed, so the zoom cannot
-    // improve the aim that just happened — what it improves is the typing and
-    // the repositioning that follow (phone sessions already reposition more than
-    // desktop: median 3, mean 6.6 placements before abandoning). A signature
-    // drop has no such follow-through, so zooming there would move the page for
-    // no gain — and `ttd` is the BEST-performing tool on phone (82.6% vs 91.3%
-    // desktop, the smallest gap of any tool). Handing a view-jump to the one
-    // thing that already works is the wrong risk. teks (54.3%) is the loss.
-    if (t === 'text' || t === 'ganti') zoomForPlacement(pageId, x, y);
-    if (t === 'text') {
-      openTextEditor({ pageId, x, y, anno: null });
-    } else if (t === 'ganti') {
-      smartReplace(pageId, x, y); // async: extraction may need a moment on first tap
-    } else if (t === 'signature' && storedSignature) {
-      record(history, doc);
-      const created = placeSignature(doc, pageId, {
-        image: storedSignature.dataUrl,
-        ratio: storedSignature.height / storedSignature.width,
-      }, x, y);
-      track('editor_action', { action: 'signature' });
-      tel('tool_use', { tool: 'ttd', action: 'signature' });
-      selectAnnotation(doc, created.id); // selected → "Semua Hal." is one tap away
-      syncPage(pageId);
-      setTool('select'); // tools are verbs; back home
-    } else if (t === 'gambar' && pendingGambar) {
-      // Gambar: the picture the picker produced, centred on the tap. It is the
-      // signature object (core/operations.js placeImage), so it moves, resizes,
-      // turns with the page, copies, undoes and exports as one already does.
-      record(history, doc);
-      const created = placeImage(doc, pageId, pendingGambar, x, y);
-      if (!created) { setTool('select'); return; }
-      tel('tool_use', { tool: 'gambar', action: 'image' });
-      selectAnnotation(doc, created.id);
-      syncPage(pageId);
-      setTool('select'); // tools are verbs; back home (and the picture is released)
-    }
-  },
+  onPlace: (t, at) => placeWithTool(t, at),
   onDrawStart: ({ pageId, x, y }) => {
     // Whiteout drag-to-draw. interaction.js already recorded history.
     const anno = addAnnotation(doc, pageId, createAnnotation('whiteout', {
@@ -2109,19 +2072,67 @@ const interaction = createInteraction({
   // The person is moving text, not writing: close the open box and leave Teks
   // (tools are verbs). See interaction.js onPointerDown.
   onGrabText: () => { closeOpenEditor(); if (tool === 'text') setTool('select'); },
-  onEditText: (annoId) => {
-    const found = findAnnotation(doc, annoId);
-    if (found) {
-      const { page, annotation: anno } = found;
-      // A selected Edit retypes through Edit's own editor (its cover, its
-      // font ladder, one edit per original line), never the Teks one.
-      const cover = anno.replaceCoverId ? findAnnotation(doc, anno.replaceCoverId)?.annotation : null;
-      if (cover?.replaceBox) { reEditLine(page.id, cover, anno); return; }
-      openTextEditor({ pageId: page.id, x: anno.x, y: anno.y, anno });
-    }
-  },
+  onEditText: (annoId) => editTextAnno(annoId),
   onGantiSteer: gantiSteer.onSteer,
 });
+
+function editTextAnno(annoId) {
+  const found = findAnnotation(doc, annoId);
+  if (found) {
+    const { page, annotation: anno } = found;
+    // A selected Edit retypes through Edit's own editor (its cover, its
+    // font ladder, one edit per original line), never the Teks one.
+    const cover = anno.replaceCoverId ? findAnnotation(doc, anno.replaceCoverId)?.annotation : null;
+    if (cover?.replaceBox) { reEditLine(page.id, cover, anno); return; }
+    openTextEditor({ pageId: page.id, x: anno.x, y: anno.y, anno });
+  }
+}
+
+// The one place a tap (interaction.js onPlace) or the keyboard (Enter, below)
+// puts a new object for the armed tool. Returns the id of a signature or
+// picture it placed (the keyboard path focuses it), else null.
+function placeWithTool(t, { pageId, x, y }) {
+  // ONLY the two tools that open an editor, and the restriction is evidence,
+  // not tidiness. onPlace fires AFTER the tap has landed, so the zoom cannot
+  // improve the aim that just happened — what it improves is the typing and
+  // the repositioning that follow (phone sessions already reposition more than
+  // desktop: median 3, mean 6.6 placements before abandoning). A signature
+  // drop has no such follow-through, so zooming there would move the page for
+  // no gain — and `ttd` is the BEST-performing tool on phone (82.6% vs 91.3%
+  // desktop, the smallest gap of any tool). Handing a view-jump to the one
+  // thing that already works is the wrong risk. teks (54.3%) is the loss.
+  if (t === 'text' || t === 'ganti') zoomForPlacement(pageId, x, y);
+  if (t === 'text') {
+    openTextEditor({ pageId, x, y, anno: null });
+  } else if (t === 'ganti') {
+    smartReplace(pageId, x, y); // async: extraction may need a moment on first tap
+  } else if (t === 'signature' && storedSignature) {
+    record(history, doc);
+    const created = placeSignature(doc, pageId, {
+      image: storedSignature.dataUrl,
+      ratio: storedSignature.height / storedSignature.width,
+    }, x, y);
+    track('editor_action', { action: 'signature' });
+    tel('tool_use', { tool: 'ttd', action: 'signature' });
+    selectAnnotation(doc, created.id); // selected → "Semua Hal." is one tap away
+    syncPage(pageId);
+    setTool('select'); // tools are verbs; back home
+    return created.id;
+  } else if (t === 'gambar' && pendingGambar) {
+    // Gambar: the picture the picker produced, centred on the tap. It is the
+    // signature object (core/operations.js placeImage), so it moves, resizes,
+    // turns with the page, copies, undoes and exports as one already does.
+    record(history, doc);
+    const created = placeImage(doc, pageId, pendingGambar, x, y);
+    if (!created) { setTool('select'); return null; }
+    tel('tool_use', { tool: 'gambar', action: 'image' });
+    selectAnnotation(doc, created.id);
+    syncPage(pageId);
+    setTool('select'); // tools are verbs; back home (and the picture is released)
+    return created.id;
+  }
+  return null;
+}
 
 // ---- Samakan lebar (js/v2/even-widths.js) ---------------------------------------
 // A resize changes the page sizes the view was fitted to, so it refits (the
@@ -3307,6 +3318,78 @@ document.addEventListener('keydown', (e) => {
       if (pid) bakeAfterEditChange(pid, null);
     }
   }
+});
+
+// ---- placing and picking objects without a mouse (Fauzan, 2026-12-12) -------------
+// "should be placeable without a mouse". A tap says WHERE; a key cannot, so
+// Enter with Teks, TTD or Gambar armed places the object in the middle of the
+// part of a page that is on screen (core/keyboard-place.js), and the arrow
+// nudge above moves it from there (1 point, Shift 10). Tab reaches the objects
+// already on the page (core/../render/page-view.js tabindex); focusing one by
+// keyboard selects it, so the arrows, Delete and Enter (retype text) act on it.
+//
+// WHICH ENTER. Enter on a focused button presses that button, and that must
+// stay true everywhere else. This takes Enter only when focus is on nothing
+// (the body), on the page area itself, or on the ARMED tool's own toolbar
+// button, which is where focus sits after pressing it to arm: pressing it
+// again would only disarm (a lit tool is an on-off switch), so "press again to
+// place" is the reading a keyboard user meets, and Escape still disarms.
+const KEY_PLACE_TOOLS = new Set(['text', 'signature', 'gambar']);
+function keyPlaceReady() {
+  if (!KEY_PLACE_TOOLS.has(tool) || editingEl || !doc.pages.length) return false;
+  if (tool === 'signature' && !storedSignature) return false;
+  if (tool === 'gambar' && !pendingGambar) return false;
+  return true;
+}
+function keyPlaceTarget(target) {
+  if (!target || target === document.body || target === document.documentElement) return true;
+  if (target === scrollEl || target === stage) return true;
+  const btn = target.closest?.('#toolbar .tool[data-tool]');
+  return !!btn && btn.dataset.tool === tool;
+}
+function placeByKeyboard() {
+  const view = scrollEl.getBoundingClientRect();
+  const pages = [...stage.querySelectorAll('.pv-page[data-page-id]')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return { id: el.dataset.pageId, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+  });
+  const at = keyboardPlacePoint(pages, view, zoom);
+  if (!at) return false;
+  const placedId = placeWithTool(tool, at);
+  if (placedId) {
+    // Focus the new object so Tab carries on from it and a screen reader lands on it.
+    stage.querySelector(`[data-anno-id="${placedId}"]`)?.focus({ preventScroll: true });
+  }
+  return true;
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (e.target?.isContentEditable || e.target?.closest?.('input, select, textarea')) return;
+  // A focused object of ours: Enter retypes text, as a tap on selected text does.
+  const annoEl = e.target?.closest?.('.pv-anno[data-anno-id]');
+  if (annoEl && stage.contains(annoEl)) {
+    const found = findAnnotation(doc, annoEl.dataset.annoId);
+    if (found?.annotation.type === 'text') { e.preventDefault(); editTextAnno(found.annotation.id); }
+    return;
+  }
+  if (!keyPlaceReady() || !keyPlaceTarget(e.target)) return;
+  if (placeByKeyboard()) e.preventDefault();
+});
+// Tab onto an object selects it. KEYBOARD focus only (:focus-visible): a mouse
+// press or a finger also focuses a tabindex element, and selection by pointer
+// is interaction.js's job, at release, so an unselected object still lets a
+// finger scroll the page (page-view.js renderAnnotationEl).
+on(stage, 'focusin', (e) => {
+  const el = e.target?.closest?.('.pv-anno[data-anno-id]');
+  if (!el || el.isContentEditable) return;
+  let keyboard = false;
+  try { keyboard = el.matches(':focus-visible'); } catch { keyboard = false; }
+  if (!keyboard || doc.selection.annotationId === el.dataset.annoId) return;
+  const found = findAnnotation(doc, el.dataset.annoId);
+  if (!found) return;
+  if (tool !== 'select') setTool('select');
+  interaction.setSelected(el, found.annotation);
 });
 
 // ---- file loading (multi-file = merge, by construction) --------------------------------

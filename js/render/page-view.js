@@ -377,6 +377,11 @@ export function renderAnnotationEl(anno) {
   el.className = 'pv-anno pv-anno-' + anno.type;
   el.dataset.annoId = anno.id;
   el.style.cssText = `position:absolute;left:${anno.x || 0}px;top:${anno.y || 0}px`;
+  // Reachable by Tab, so an object can be picked and moved without a mouse
+  // (Fauzan, 2026-12-12; js/v2/app.js selects it on KEYBOARD focus only).
+  // Not an Edit cover (replaceBox / ocrBox): it is the hidden half of an edit,
+  // picked through its replacement text, never on its own.
+  if (!anno.replaceBox && !anno.ocrBox) el.tabIndex = 0;
   // NOTE: no touch-action here on purpose. An UNSELECTED annotation must let
   // the browser take the gesture as camera (scroll) — selection commits at
   // release (interaction.js tap-candidate). decorateSelected() sets
