@@ -60,6 +60,12 @@ import {
 import { isVoted, nantiDay, rememberNanti, rememberVote } from './vote-memory.js';
 
 const SHEET_WAIT_MS = 600;
+// HOW LONG THE DOWNLOAD CONFIRMATION HAS THE SCREEN TO ITSELF (UI/UX pass
+// 2026-12-11, a draft for his ruling): opening the card in the same breath as
+// the download covered "File-nya ada di folder Download." and the BERES stamp
+// with a full-screen dialog, and "where did my file go" is already a feedback
+// theme. The card still follows the download; it waits this long first.
+const CONFIRM_FIRST_MS = 2_500;
 
 // Everything that is already on screen and must not share it with the vote: any
 // open dialog (the Unduh sheet, the feedback form...) and the page's cards.
@@ -343,11 +349,22 @@ export function createFeatureVote() {
       })) return false;
       if (document.querySelector(OCCUPANTS)) return false;
       pending = true;
-      const go = () => {
+      const openNow = () => {
+        document.body.classList.remove('fv-pending');
         if (!pending) return;
         pending = false;
         if (document.querySelector(OCCUPANTS)) return; // something took the screen in the meantime
         open('auto');
+      };
+      // Every route below ends here: the confirmation gets its moment, then the card.
+      let scheduled = false;
+      const go = () => {
+        if (scheduled) return;
+        scheduled = true;
+        // Holds the slot while the confirmation shows: the bug-report card treats
+        // this as an occupant, so it cannot slip into the gap and push the card out.
+        document.body.classList.add('fv-pending');
+        setTimeout(openNow, CONFIRM_FIRST_MS);
       };
       // The Unduh sheet is closing in this same breath; opening after its `close`
       // keeps the sheet's own focus restore from landing on this dialog. A short

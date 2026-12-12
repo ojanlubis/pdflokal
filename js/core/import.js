@@ -412,6 +412,17 @@ export function createPageRasterizer(doc, opts = {}) {
   const imgCache = new Map();
   const editedDocCache = new Map(); // page.id -> { signature, docPromise: Promise<PDF.js doc|null> }
   const renderSeq = new Map(); // page.id -> latest ISSUED rasterize seq (stale-guard, see rasterize)
+  // page.id -> the in-flight rasterize's cancel ticket. WHY: renderSeq only
+  // DISCARDS a superseded render once it has finished; a 6x sharpen render the
+  // user already zoomed out of, or a page that scrolled far away, still ran to
+  // the end and burnt the phone's CPU and memory. The ticket stops the pdf.js
+  // RenderTask itself. renderSeq stays the only thing that decides who wins.
+  const inFlight = new Map();
+  // page.id -> the pdf.js page last drawn for it, so releasePage can call
+  // cleanup(). pdf.js keeps every drawn page's operator list and fonts until
+  // cleanup() (it only self-cleans for huge images or print renders), so a long
+  // scroll used to keep every page ever seen resident until Buka Baru.
+  const drawnPdfPage = new Map();
 
   // WHY a rejection is never cached: both caches hold PROMISES, and a promise
   // that rejected once (a transient decode failure, pdf.js failing to arrive on
@@ -531,7 +542,7 @@ export function createPageRasterizer(doc, opts = {}) {
     }
   }
 
-  async function renderPdfToCanvas(page, scale) {
+  async function renderPdfToCanvas(page, scale, hooks = null) {
     const editedDoc = await getEditedDoc(page);
     const pdf = editedDoc || await getPdf(page.sourceId);
     const pdfPage = editedDoc ? await pdf.getPage(1) : await pdf.getPage(page.sourcePageNum + 1);
@@ -559,8 +570,21 @@ export function createPageRasterizer(doc, opts = {}) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(vp.width);
     canvas.height = Math.ceil(vp.height);
-    await pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+    if (hooks?.cancelled) { canvas.width = 0; canvas.height = 0; throw cancelledError(); }
+    const task = pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
+    if (hooks) { hooks.task = task; hooks.pdfPage = pdfPage; }
+    try {
+      await task.promise;
+    } catch (err) {
+      canvas.width = 0; canvas.height = 0; // a cancelled render's pixels go back now
+      throw err;
+    }
     return canvas;
+  }
+  function cancelledError() {
+    const err = new Error('render cancelled');
+    err.name = 'RenderingCancelledException';
+    return err;
   }
 
   // Image sources have no PDF.js document — draw the decoded bitmap to a canvas
@@ -587,8 +611,8 @@ export function createPageRasterizer(doc, opts = {}) {
     return canvas;
   }
 
-  function renderPageToCanvas(page, scale) {
-    return page.isFromImage ? renderImageToCanvas(page, scale) : renderPdfToCanvas(page, scale);
+  function renderPageToCanvas(page, scale, hooks) {
+    return page.isFromImage ? renderImageToCanvas(page, scale) : renderPdfToCanvas(page, scale, hooks);
   }
   // INJECTABLE so the renderSeq stale-guard below can be proven headless and
   // deterministically: a test hands in a render whose resolution order it
@@ -627,7 +651,28 @@ export function createPageRasterizer(doc, opts = {}) {
       // read when the render is ISSUED. History carries a live raster across a
       // restore only if this still equals the restored page's key.
       const key = rasterKey(page);
-      const canvas = await renderToCanvas(page, scale);
+      // A newer rasterize for this page makes the older one a loser either way
+      // (renderSeq), so stop its pdf.js work now instead of finishing it.
+      inFlight.get(page.id)?.cancel();
+      const ticket = {
+        cancelled: false,
+        task: null,
+        pdfPage: null,
+        cancel() { this.cancelled = true; try { this.task?.cancel(); } catch { /* already done */ } },
+      };
+      inFlight.set(page.id, ticket);
+      let canvas;
+      try {
+        canvas = await renderToCanvas(page, scale, ticket);
+      } catch (err) {
+        // A cancelled render is a superseded one: same answer as the stale
+        // branch below. Any other failure still reaches the caller.
+        if (ticket.cancelled || renderSeq.get(page.id) !== seq) return page.raster;
+        throw err;
+      } finally {
+        if (inFlight.get(page.id) === ticket) inFlight.delete(page.id);
+      }
+      if (ticket.pdfPage) drawnPdfPage.set(page.id, ticket.pdfPage);
       if (renderSeq.get(page.id) !== seq) { releaseCanvas(canvas); return page.raster; }
       const { dataUrl, width, height } = encodeAndRelease(canvas);
       page.raster = { dataUrl, width, height, scale, key };
@@ -660,7 +705,27 @@ export function createPageRasterizer(doc, opts = {}) {
       return renderToCanvas(page, scale);
     },
     invalidateEditedPage,
+    // The page left the streaming window: stop any render still running for it
+    // and let pdf.js drop what it cached for drawing it. Bumping renderSeq
+    // means a render that had already finished drawing installs nothing on a
+    // page the viewport just released. cleanup() is a no-op (returns false)
+    // while another render of the same pdf.js page is still running.
+    releasePage(page) {
+      const ticket = inFlight.get(page.id);
+      if (ticket) {
+        renderSeq.set(page.id, (renderSeq.get(page.id) || 0) + 1);
+        ticket.cancel();
+      }
+      const pdfPage = drawnPdfPage.get(page.id);
+      if (pdfPage) {
+        drawnPdfPage.delete(page.id);
+        try { pdfPage.cleanup(); } catch { /* document already destroyed */ }
+      }
+    },
     async destroy() {
+      for (const ticket of inFlight.values()) ticket.cancel();
+      inFlight.clear();
+      drawnPdfPage.clear();
       for (const p of docCache.values()) { try { (await p).destroy(); } catch { /* already gone */ } }
       docCache.clear();
       for (const [key, entry] of [...imgCache]) evictImg(key, entry); // in-use ones close when their render ends

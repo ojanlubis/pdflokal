@@ -184,7 +184,8 @@ export function createBugReportPrompt() {
   // case, not a corner. A toast always self-clears after 2.6s (app.js toast()),
   // so waiting on it is short and bounded.
   // `dialog[open]` joined 2026-10-06 with the feature vote, a modal that must never share the screen with this card.
-  const OCCUPANTS = ['#support-card.show', '#vote-card.show', '#toast.show', 'dialog[open]'];
+  // `body.fv-pending` joined 2026-12-11: the feature vote now waits 2.5s behind the download confirmation and holds its slot meanwhile.
+  const OCCUPANTS = ['#support-card.show', '#vote-card.show', '#toast.show', 'dialog[open]', 'body.fv-pending'];
   const SETTLE_MS = 450; // celebrate's own card appears 200ms after the download
   const POLL_MS = 400;
   // The celebrate card waits on the USER to close it, who may never do so. After
