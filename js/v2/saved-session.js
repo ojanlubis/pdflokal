@@ -33,6 +33,8 @@ import {
 } from '../core/saved-docs.js';
 import { pagesBucket } from '../core/telemetry-schema.js';
 
+const hasTypedPassword = (doc) => (doc.sources || []).some((s) => s.password != null);
+
 function newId(prefix) {
   let rnd = '';
   try {
@@ -102,6 +104,10 @@ export function createSavedSession({
   function capture(forSlot, { id, kind }) {
     const doc = getDoc();
     if (!doc.pages.length) return null;
+    // A file opened with a typed password is not kept on this device: its
+    // stored bytes would reopen locked, with the password gone (it is held in
+    // memory only, core/pdf-password.js). Better not saved than restored broken.
+    if (hasTypedPassword(doc)) return null;
     const name = getName();
     const have = forSlot.have.get(id) || new Set();
     const cap = serializeDoc(doc, { name, haveBytes: have });
@@ -182,6 +188,7 @@ export function createSavedSession({
     const update = !!mine.manualId;
     const id = mine.manualId || newId('m');
     const job = capture(mine, { id, kind: 'manual' }); // the document as it is at the tap
+    if (!job) { toast(msg('locked')); return { ok: false }; } // a typed-password file, see capture
     try {
       await mine.ready;
       const claimed = update || await presence.claim(id);

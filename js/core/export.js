@@ -844,6 +844,12 @@ export function passThroughSource(doc) {
   if (!Array.isArray(sources) || sources.length !== 1) return null; // nothing to compose
   const source = sources[0];
   if (!source || !(source.bytes?.length > 0)) return null;
+  // A file opened with a TYPED password (core/pdf-password.js) always
+  // rebuilds, as pictures. Its original bytes still need that password, so
+  // handing them back would give the person the same locked file they came
+  // in with, and the image and Word paths (which read the built bytes with
+  // PDF.js, no password) could not open it at all.
+  if (source.password != null) return null;
   const pages = doc.pages;
   if (!Array.isArray(pages) || pages.length === 0) return null;
   // EVERY page of the source, in the source's own order, and no others. This

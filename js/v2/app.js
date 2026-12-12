@@ -298,6 +298,49 @@ function updateProcessing(done, total) {
     lpCount.hidden = true;
   }
 }
+// ---- Sandi: the password box (#pw-ask, core/pdf-password.js) -------------------
+// Asked from inside the import loop, one file at a time. Resolves the typed
+// password, or null when the person gives up (Batal, Esc). `wrong`: the last
+// password typed for this file was refused, so the box says so.
+// The password goes to PDF.js on this device and nowhere else: it is cleared
+// from the field the moment it is handed over.
+function askPdfPassword(fileName, { wrong = false } = {}) {
+  const dlg = document.getElementById('pw-ask');
+  const form = document.getElementById('pw-form');
+  const input = document.getElementById('pw-input');
+  const wrongEl = document.getElementById('pw-wrong');
+  const cancelBtn = document.getElementById('pw-cancel');
+  if (!dlg || !form || !input) return Promise.resolve(null);
+  document.getElementById('pw-file').textContent = fileName;
+  wrongEl.hidden = !wrong;
+  input.setAttribute('aria-invalid', wrong ? 'true' : 'false');
+  input.value = '';
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      form.removeEventListener('submit', onSubmit);
+      cancelBtn.removeEventListener('click', onCancel);
+      dlg.removeEventListener('cancel', onCancel);
+      input.value = '';
+      if (dlg.open) dlg.close();
+      resolve(value);
+    };
+    function onSubmit(e) {
+      e.preventDefault();
+      if (!input.value) { input.focus(); return; } // an empty password is never the answer
+      finish(input.value);
+    }
+    function onCancel(e) { e?.preventDefault?.(); finish(null); }
+    form.addEventListener('submit', onSubmit);
+    cancelBtn.addEventListener('click', onCancel);
+    dlg.addEventListener('cancel', onCancel); // Esc
+    if (!dlg.open) dlg.showModal();
+    input.focus();
+  });
+}
+
 function hideProcessing() {
   if (!loadingOverlay) return;
   clearTimeout(processingTimer);
@@ -3449,7 +3492,14 @@ async function loadFilesInner(files, { replace = false } = {}) {
           const loadErr = await rebuildLoadError(bytes);
           if (loadErr) throw loadErr;
         }
-        const importedPages = await importPdf(into, { name: f.name, bytes });
+        // A file that needs a password asks for it in #pw-ask (askPdfPassword)
+        // instead of being refused; giving up there lands in the catch below
+        // exactly as before, as 'encrypted'.
+        const importedPages = await importPdf(into, {
+          name: f.name,
+          bytes,
+          askPassword: ({ wrong }) => askPdfPassword(f.name, { wrong }),
+        });
         if (rebuilds) rebuildVerdicts.set(into.sources.at(-1).id, Promise.resolve(null)); // just proven
         // A protected PDF opens and renders perfectly (PDF.js decrypts) but can
         // NEVER be written back — pdf-lib has no decryption. Say so HERE, at
@@ -3485,7 +3535,8 @@ async function loadFilesInner(files, { replace = false } = {}) {
         // already been added, and `doc.sources.at(-1)` would then describe the
         // wrong file.
         const docSigned = !!into.sources.at(-1)?.signed;
-        probeTextLayer(bytes)
+        const docPassword = into.sources.at(-1)?.password ?? null; // same: read now, not in the .then
+        probeTextLayer(bytes, docPassword)
           .then((hasText) => tel('doc_open', {
             text_layer: hasText, signed: docSigned,
             pages: pagesBucket(importedPages.length), device: deviceClass(), intent: docIntent,
@@ -3860,6 +3911,7 @@ savedSession = createSavedSession({
   msg: (key) => ({
     quota: tr('saved.failQuota'), blocked: tr('saved.failBlocked'),
     other: tr('saved.failOther'), openFail: tr('saved.openFail'),
+    locked: tr('saved.failLocked'), // a file opened with a typed password is never kept (saved-session.js capture)
   })[key],
   tel,
 });

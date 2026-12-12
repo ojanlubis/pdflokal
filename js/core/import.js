@@ -21,6 +21,7 @@ import { pageHasVisibleText } from './text-visibility.js';
 import { failureReason } from './failure-reason.js';
 import { sniffImageFormat } from './image-format.js';
 import { stripJpegMetadata } from './jpeg-metadata.js';
+import { openPdfAskingPassword, pdfOpenArgs, setSourcePassword, sourceOpenArgs } from './pdf-password.js';
 
 // bytes → append a Source + its Pages (metadata only) to `doc`. Returns the pages.
 // SINGLE SOURCE OF TRUTH for "this PDF is password/permissions protected".
@@ -155,13 +156,16 @@ export function detectSigned(bytes) {
   }
 }
 
-export async function importPdf(doc, { name, bytes }) {
+// `askPassword` (optional): a file that needs a user password asks for it
+// through this, until it opens or the person gives up (core/pdf-password.js).
+// Without it, such a file throws PasswordException as it always did.
+export async function importPdf(doc, { name, bytes, askPassword = null }) {
   // WHY the ensure: pdf.js is no longer a <script> tag in index.html — it is
   // fetched on demand (core/vendor.js). This is the first moment it's genuinely
   // needed, and it's already async, so the load costs the user nothing extra.
   const pdfjsLib = await ensurePdfJs();
-  // Defensive .slice(): PDF.js may detach the ArrayBuffer it's handed.
-  const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+  // Defensive .slice() inside pdfOpenArgs: PDF.js may detach the ArrayBuffer it's handed.
+  const { pdf, password } = await openPdfAskingPassword(pdfjsLib, bytes, { askPassword });
   // WHY the Source joins the doc only AFTER every page loaded, and destroy() is
   // in a finally: a broken page tree (getDocument fine, getPage(k) throws) used
   // to leak the PDF.js document and leave a page-less Source behind, so the next
@@ -178,6 +182,9 @@ export async function importPdf(doc, { name, bytes }) {
       // file-layout fact, and PDF.js exposes no handle on it. See detectSigned.
       signed: detectSigned(bytes),
     });
+    // The typed password rides on the Source, non-enumerable and in memory
+    // only, so every later re-open of these bytes can read them too.
+    setSourcePassword(source, password);
     for (let n = 1; n <= pdf.numPages; n += 1) {
       const pdfPage = await pdf.getPage(n);
       const vp = pdfPage.getViewport({ scale: 1 }); // honors the PDF's intrinsic /Rotate
@@ -215,9 +222,9 @@ export async function importPdf(doc, { name, bytes }) {
 // TRUE on documents that are, to a reader, pure image — making the scan-vs-
 // born-digital ratio this event exists to measure count them on the wrong side.
 // core/text-visibility.js carries the why; tests/ocr-layer.spec.js the proof.
-export async function probeTextLayer(bytes) {
+export async function probeTextLayer(bytes, password = null) {
   const pdfjsLib = await ensurePdfJs();
-  const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+  const pdf = await pdfjsLib.getDocument(pdfOpenArgs(bytes, password)).promise;
   try {
     const page = await pdf.getPage(1);
     return await pageHasVisibleText(page, pdfjsLib);
@@ -483,7 +490,7 @@ export function createPageRasterizer(doc, opts = {}) {
       remember(
         docCache,
         sourceId,
-        ensurePdfJs().then((lib) => lib.getDocument({ data: source.bytes.slice() }).promise),
+        ensurePdfJs().then((lib) => lib.getDocument(sourceOpenArgs(source)).promise),
       );
     }
     return docCache.get(sourceId);

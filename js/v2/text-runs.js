@@ -17,6 +17,7 @@
 
 import { getSource } from '../core/model.js';
 import { ensurePdfJs } from '../core/vendor.js';
+import { sourceOpenArgs } from '../core/pdf-password.js';
 import { groupRunsIntoLines, resolveTap, runsNotOwned } from '../core/text-lines.js';
 import { pageHasVisibleText } from '../core/text-visibility.js';
 import { runsFromTextContent } from '../core/text-run-geometry.js';
@@ -57,7 +58,7 @@ export function createTextRunIndex({ getDoc, getSharedPdf = null }) {
       const source = getSource(getDoc(), sourceId);
       docCache.set(
         sourceId,
-        ensurePdfJs().then((lib) => lib.getDocument({ data: source.bytes.slice() }).promise),
+        ensurePdfJs().then((lib) => lib.getDocument(sourceOpenArgs(source)).promise),
       );
     }
     return docCache.get(sourceId);

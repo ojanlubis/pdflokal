@@ -6,6 +6,7 @@
  * result; they must not each rebuild this adapter around core/export.js.
  */
 import { buildPdfBytes } from '../core/export.js';
+import { sourceOpenArgs } from '../core/pdf-password.js';
 import { ensurePdfLib, ensurePdfJs } from '../core/vendor.js';
 import { rasterizeTextAnno } from './text-raster.js';
 import { userFontBytes } from './user-fonts.js';
@@ -30,9 +31,9 @@ function lockedPageRasterizer(doc, loadPdfJs) {
       const source = (doc.sources || []).find((s) => s.id === sourceId);
       if (!source?.bytes?.length) throw new Error(`locked page: source ${sourceId} has no bytes`);
       open.set(sourceId, loadPdfJs().then((pdfjsLib) => (pdfjsLib || globalThis.pdfjsLib)
-        // .slice(): PDF.js may detach the buffer it is handed, and these are the
-        // Source's own bytes (same guard as core/import.js).
-        .getDocument({ data: source.bytes.slice() }).promise));
+        // sourceOpenArgs slices (PDF.js may detach the buffer, and these are the
+        // Source's own bytes) and carries a typed password (core/pdf-password.js).
+        .getDocument(sourceOpenArgs(source)).promise));
     }
     return open.get(sourceId);
   }
