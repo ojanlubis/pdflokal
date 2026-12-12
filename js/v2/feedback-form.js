@@ -54,6 +54,7 @@
  */
 import { feedback, tel } from './telemetry.js';
 import { SHOT_MAX_DIM, SHOT_DATA_URL_PREFIX, validateShot } from '../core/feedback-shot.js';
+import { initHelpHint, resetHelpHint } from './help-hint.js';
 import { isBareBugNote } from '../core/bug-note.js';
 import { t as tr } from '../lib/i18n.js';
 
@@ -100,6 +101,7 @@ function reset() {
   // the dialog opens — the user would be re-consenting to something they had
   // already backed out of, without being asked again.
   clearShot();
+  resetHelpHint();
   hideBugAsk();
   setRating(null);
   const body = dlg && dlg.querySelector('.fb-body');
@@ -236,6 +238,9 @@ export function initFeedbackForm() {
   if (cancel) cancel.addEventListener('click', () => dlg.close());
 
   if (noteEl) noteEl.setAttribute('maxlength', String(NOTE_MAX));
+  // A "how do I" note gets its answer under the box while it is typed
+  // (js/v2/help-hint.js). It reads the note in place and sends nothing.
+  initHelpHint(dlg, noteEl);
 
   shotEl = dlg.querySelector('#fb-shot');
   shotImg = dlg.querySelector('#fb-shot-img');

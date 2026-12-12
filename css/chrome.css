@@ -10,10 +10,9 @@
  * If the landing chrome changes again, re-diff against index.html and update
  * both this file's rules and its markup in privasi.html / dukung.html.
  *
- * Loaded AFTER css/tokens.css (needs its vars) and css/legacy-bridge.css
- * (order doesn't matter relative to the bridge — no selector overlap: the old
- * wing's .header/.footer/.btn/.logo/.container are gone from both pages'
- * markup, replaced by what's below).
+ * Loaded AFTER css/tokens.css (needs its vars). The old wing's
+ * .header/.footer/.btn/.logo/.container are gone from both pages' markup,
+ * replaced by what's below.
  *
  * Two things NOT ported from index.html on purpose:
  *  - .ld / .ld-col (the 1360 container + 920 working column that wraps the
