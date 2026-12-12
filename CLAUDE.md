@@ -47,9 +47,8 @@ to pdflokal.id.
 - **`alat-gambar.html` is the OLD wing** (noindexed) — `js/editor/`, `js/pdf-tools/`, `style.css`, the
   old `init*.js`, `ueState`, `js/changelog.js`. It exists only to keep the image tools alive until
   absorption, and dies at demolition. Do not build new surfaces on it.
-- **⚠ Demolition is not free-standing:** `privasi` and `dukung` are on tokens but still borrow
-  `style.css`'s header/footer/`.btn`. `css/legacy-bridge.css` maps the old names and **must load after
-  `style.css`**.
+- `privasi`, `dukung`, `qr` and `en/support` no longer load `style.css`: their base layer is `css/page-base.css` and
+  their header/footer is `css/chrome.css`. `alat-gambar.html` is the only reader of `style.css` left.
 
 ### The SEO generator's split is load-bearing
 
