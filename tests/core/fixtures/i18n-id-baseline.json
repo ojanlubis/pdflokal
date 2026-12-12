@@ -370,7 +370,7 @@
     ]
   },
   "sheet.size.compress": {
-    "text": "Compress",
+    "text": "Kompres",
     "src": [
       "js/v2/download-sheet.js"
     ]
@@ -1054,7 +1054,7 @@
     ]
   },
   "pm.deleted": {
-    "text": "{count} halaman dihapus. Salah? Tinggal Undo",
+    "text": "{count} halaman dihapus. Salah? Tinggal Urungkan",
     "src": [
       "js/v2/page-manager.js"
     ]
