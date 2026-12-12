@@ -27,6 +27,16 @@ const INDEX = read('index.html');
 
 const NETWORK = /\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b/;
 
+// The Gambar branch of placeWithTool (app.js): tap and keyboard placement share
+// it since 2026-12-12, so it ends at the function's closing `return null;`
+// rather than at the old onPlace callback's neighbour, onDrawStart.
+function placingBlock() {
+  const a = APP.indexOf("} else if (t === 'gambar' && pendingGambar)");
+  const b = APP.indexOf('  return null;\n}', a);
+  assert.ok(a > 0 && b > a, 'found the Gambar placement branch');
+  return APP.slice(a, b);
+}
+
 test('the decoder makes no network call (and the detector sees one when there is one)', () => {
   assert.ok(NETWORK.test('await fetch(url)'), 'known-positive');
   assert.ok(!NETWORK.test(DECODE.replace(/\/\*[\s\S]*?\*\//g, '')), 'image-decode.js is network-free');
@@ -38,7 +48,7 @@ test('the Gambar blocks of app.js make no network call', () => {
   assert.ok(a > 0 && b > a, 'found the paste/picker block');
   const block = APP.slice(a, b).split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
   assert.ok(!NETWORK.test(block));
-  const placing = APP.slice(APP.indexOf("} else if (t === 'gambar' && pendingGambar)"), APP.indexOf('onDrawStart'));
+  const placing = placingBlock();
   assert.ok(placing.length > 100 && !NETWORK.test(placing));
 });
 
@@ -68,7 +78,7 @@ test('the toolbar arms it, the interaction layer places it, and the picker is it
 });
 
 test("a tool returns home after its verb: the tap places, then setTool('select'); setTool drops the picture", () => {
-  const placing = APP.slice(APP.indexOf("} else if (t === 'gambar' && pendingGambar)"), APP.indexOf('onDrawStart'));
+  const placing = placingBlock();
   assert.match(placing, /setTool\('select'\)/);
   assert.match(APP, /if \(next !== 'gambar'\) pendingGambar = null;/);
 });

@@ -1836,6 +1836,11 @@
       white-space: pre; line-height: 1.2; background: rgba(255,255,255,.6);
     }
     .v2-text-edit:focus { outline-style: solid; }
+    /* Objects are Tab stops (keyboard placement, 2026-12-12). A mouse or finger
+       focus draws nothing extra (selection chrome already shows); keyboard focus
+       gets a ring so the person can see where Tab landed. */
+    .pv-anno:focus { outline: none; }
+    .pv-anno:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
     /* signature dialog */
     dialog {
