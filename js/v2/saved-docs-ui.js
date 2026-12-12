@@ -60,11 +60,15 @@ export function whenText(ms) {
   } catch { return ''; }
 }
 
+// DECIMAL, like the download sheet's fmtMB (js/v2/download-sheet.js): KB = 1000
+// bytes, MB = 1,000,000. With 1024 here, the same file read "1,9 MB" in the saved
+// list and "2 MB" in the download sheet, and the user's phone (which counts in
+// 1000s too) agreed with neither.
 export function sizeText(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return '';
-  if (bytes < 1024 * 1024) return `${formatDecimal(Math.max(0.1, bytes / 1024), 0)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${formatDecimal(bytes / (1024 * 1024), 1)} MB`;
-  return `${formatDecimal(bytes / (1024 * 1024 * 1024), 2)} GB`;
+  if (bytes < 1_000_000) return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  if (bytes < 1_000_000_000) return `${formatDecimal(bytes / 1_000_000, 1)} MB`;
+  return `${formatDecimal(bytes / 1_000_000_000, 2)} GB`;
 }
 
 export function createSavedUi({ store, presence, session, tel, isLanding, isIntentPage }) {

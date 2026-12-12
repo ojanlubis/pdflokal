@@ -411,6 +411,33 @@ function openingZoom() {
     desktop: deviceClass() === 'desktop',
   });
 }
+
+// A WIDTH CHANGE REFITS A VIEW THE USER NEVER ZOOMED (UI/UX pass 2026-12-11):
+// rotating a phone, or narrowing a desktop window, kept the zoom fitted to the
+// OLD width, so the page ran off the right edge with a sideways scrollbar until
+// a reload. `fittedZoom` is the zoom the last fit produced (a load, a width
+// change of the pages, Ctrl/Cmd+0); once the user zooms, `zoom` differs from it
+// and their choice is left alone. Height-only resizes (a phone keyboard opening)
+// are ignored: the fit reads width only.
+let fittedZoom = null;
+let refitTimer = 0;
+let lastRefitWidth = window.innerWidth;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === lastRefitWidth) return;
+  lastRefitWidth = window.innerWidth;
+  clearTimeout(refitTimer);
+  refitTimer = setTimeout(() => {
+    if (doc.pages.length === 0 || zoom !== fittedZoom) return;
+    const next = openingZoom();
+    if (next === zoom) return;
+    // Keep the reader on the same part of the document across the rescale.
+    const at = scrollEl.scrollHeight > 0 ? scrollEl.scrollTop / scrollEl.scrollHeight : 0;
+    zoom = next;
+    fittedZoom = next;
+    applyZoom();
+    scrollEl.scrollTop = at * scrollEl.scrollHeight;
+  }, 150);
+});
 // zoom_tap reports the zoom BEFORE the press (core/telemetry-schema.js says why).
 // Emitted ahead of the change so `zoom` is still the view being rejected; the
 // tel() call is try/catch-armoured, so it can never stop the zoom from happening.
@@ -469,8 +496,14 @@ function setZoomAnchored(next, midX, midY) {
   // offset drifts by (strips above the point) x (strip height) x (1 - ratio).
   // Anchor on the page under the midpoint instead: remember where the point sits
   // inside that page (page-space px, which DO scale linearly) and put it back.
+  // Binary search for the last page whose top is at or above the midpoint:
+  // pages are stacked top to bottom, so tops only grow. The old walk measured
+  // every page above the point on every zoom event (hundreds on a long file).
   let ref = null;
-  for (const s of slots) { if (s.view.getBoundingClientRect().top <= midY) ref = s.view; else break; }
+  for (let lo = 0, hi = slots.length - 1; lo <= hi;) {
+    const m = (lo + hi) >> 1;
+    if (slots[m].view.getBoundingClientRect().top <= midY) { ref = slots[m].view; lo = m + 1; } else { hi = m - 1; }
+  }
   const refOffset = ref ? (midY - ref.getBoundingClientRect().top) / zoom : 0;
   zoom = clamped;
   applyZoom();
@@ -586,6 +619,7 @@ on(scrollEl, 'touchend', endPinch);
 on(scrollEl, 'touchcancel', endPinch);
 
 // Desktop: trackpad pinch arrives as ctrl+wheel; cmd+wheel for mouse users.
+const wheelZoom = { factor: 1, x: 0, y: 0, raf: false };
 on(scrollEl, 'wheel', (e) => {
   if (!(e.ctrlKey || e.metaKey)) return;
   e.preventDefault();
@@ -598,7 +632,22 @@ on(scrollEl, 'wheel', (e) => {
   const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
   if (!px) return;
   const factor = Math.min(1.25, Math.max(0.8, Math.exp(-px * 0.0015)));
-  setZoomAnchored(zoom * factor, e.clientX, e.clientY);
+  // WHY batched per frame: a trackpad sends 60 to 120+ of these a second, and
+  // each zoom lays the stage out again two or three times. The factors of all
+  // events in one frame multiply into ONE zoom, same total as applying them one
+  // by one, anchored on the latest pointer position. Touch pinch already does
+  // this (touchmove above).
+  wheelZoom.factor *= factor;
+  wheelZoom.x = e.clientX;
+  wheelZoom.y = e.clientY;
+  if (wheelZoom.raf) return;
+  wheelZoom.raf = true;
+  requestAnimationFrame(() => {
+    const f = wheelZoom.factor;
+    wheelZoom.factor = 1;
+    wheelZoom.raf = false;
+    setZoomAnchored(zoom * f, wheelZoom.x, wheelZoom.y);
+  });
 }, { passive: false });
 
 // Keyboard zoom: Ctrl/Cmd + = / + / - / 0, the keys every editor and browser taught.
@@ -623,6 +672,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   const r = scrollEl.getBoundingClientRect();
   setZoomAnchored(next, r.left + r.width / 2, r.top + r.height / 2);
+  if (e.key === '0' || e.code === 'Numpad0') fittedZoom = zoom; // back to the fit: resizes refit again
 }, true);
 
 // Hold Space and drag = pan (grab cursor), the hand every canvas editor has. The
@@ -718,6 +768,7 @@ const stream = createViewportStream({
   scrollEl,
   slots: () => slots,
   rasterize: (page) => rasterizer.rasterize(page, { scale: rasterScaleFor(page) }),
+  releasePage: (page) => { if (rasterizer) rasterizer.releasePage(page); },
   onPosition: (current, total) => {
     pill.textContent = `${current} / ${total}`;
     pill.classList.add('show');
@@ -768,13 +819,8 @@ stream.attach();
 //      unchanged: nothing here fires unless the user zooms (sharpen.js's
 //      DPR_CAP is what guarantees that), and it changes exactly one page.
 //
-// KNOWN, PRE-EXISTING, NOT FIXED HERE: history.js's snapshot() spread-copies
-// each page, so `raster` rides into the undo stack BY REFERENCE. A Ganti commit
-// made while zoomed therefore pins that commit's high-scale dataUrl in the undo
-// stack (limit 50) even after the live page downgrades. This was already true at
-// RASTER_BASE; sharpening multiplies the per-entry worst case by (scale/2)².
-// Live/fleet memory is untouched — the undo stack is a separate budget nobody
-// has ever bounded by bytes. Flagged for the seat, not fixed in this change.
+// Undo stack: history.js's snapshot() drops `page.raster` (fixed 2026-10-02, see
+// its header), so a sharpened high-scale raster is never pinned by an undo step.
 const SHARPEN_SETTLE_MS = 200; // > viewport.js's settleMs (130): let the stream catch up first
 
 let sharpenTimer = null;
@@ -2041,6 +2087,7 @@ function afterWidthsChanged() {
   textRuns.invalidateAll();
   ocrIndex.invalidateAll();
   zoom = openingZoom();
+  fittedZoom = zoom;
   rebuildStage(); // applies zoom + sizer at the end
   refreshChrome(); // the step just recorded: Undo lights up
   if (document.getElementById('pm-sheet').open) pageManager.render();
@@ -3291,6 +3338,7 @@ function showEditor({ firstLoad, existingRescaled = false }) {
   if (wasEmpty && !window.history.state?.v2doc) pushEditorHistoryState();
 
   // Also on a merge that resized pages already on screen: see zoomAfterLoad.
+  const before = zoom;
   zoom = zoomAfterLoad({
     firstLoad,
     existingRescaled,
@@ -3299,6 +3347,7 @@ function showEditor({ firstLoad, existingRescaled = false }) {
     desktop: deviceClass() === 'desktop',
     pageWidths: pageWidths(),
   });
+  if (zoom !== before || firstLoad) fittedZoom = zoom; // a fit, not the user's own zoom
   rebuildStage(); // applies zoom + sizer at the end
 }
 

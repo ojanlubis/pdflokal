@@ -129,7 +129,10 @@ export function downloadBlob(blob, filename) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Not revoked on the spot: Safari and older Firefox read the blob after
+  // click() returns, and a URL revoked in the same tick can leave a failed or
+  // empty download. The editor's download() in js/v2/app.js waits the same 4 s.
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 // ============================================================

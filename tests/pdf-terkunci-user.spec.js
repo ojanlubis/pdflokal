@@ -24,11 +24,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const NASTY = (n) => path.join(__dirname, 'fixtures', 'nasty', n);
 
 test.describe('a PDF that needs a password PDF.js does not have', () => {
-  test('single file: "File itu dikunci sandi, jadi nggak bisa dibuka di sini" — never the empty/corrupt wording', async ({ page }) => {
+  test('single file: "File itu dikunci sandi..." with what to do next — never the empty/corrupt wording', async ({ page }) => {
     await page.goto('/');
     await page.setInputFiles('#file-input', NASTY('terkunci-user.pdf'));
 
-    await expect(page.locator('#toast')).toHaveText('File itu dikunci sandi, jadi nggak bisa dibuka di sini');
+    await expect(page.locator('#toast')).toHaveText('File itu dikunci sandi. Buka pakai sandinya di aplikasi lain, simpan tanpa sandi, lalu buka lagi di sini.');
     // Never the generic wording this branch used to always say.
     await expect(page.locator('#toast')).not.toContainText(/kosong atau rusak/);
 

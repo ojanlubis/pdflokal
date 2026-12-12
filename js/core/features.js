@@ -50,7 +50,6 @@ export const FEATURE_STATUS = Object.freeze({
   'canvas-image': 'wip',
   'save-edits': 'shipped',
 });
-export const BADGE_STATUSES = Object.freeze(['wip', 'shipped']);
 
 export const isSelectable = (id, status = FEATURE_STATUS) => !Object.hasOwn(status, id);
 
