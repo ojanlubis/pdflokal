@@ -703,6 +703,23 @@
        same grammar as the rest of the page ("red = touchable"); it just has to
        sit far enough out to read as a ring. */
     #fb-note:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    /* The answer to a "how do I" note (js/v2/help-hint.js), directly under the
+       note it answers. A filled panel, not an outlined one, so it never reads as
+       a second text field. Its button is the form's secondary style: Kirim stays
+       the one red, and the answer is an offer, not the dialog's act.
+       `:not([hidden])` for the reason .fb-done's rule gives below. */
+    #fb-help:not([hidden]) {
+      display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12);
+      padding: var(--sp-8) var(--sp-12);
+      border-radius: var(--r-control); background: var(--dzfill);
+    }
+    #fb-help-text { flex: 1 1 180px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
+    #fb-help-act {
+      flex: 0 0 auto; padding: var(--sp-8) var(--sp-12);
+      border-radius: var(--r-control); border: 1px solid var(--ink);
+      background: var(--bg); color: var(--ink);
+      font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
     .fb-row { display: flex; gap: var(--sp-8); justify-content: flex-end; }
     .fb-row button {
       padding: var(--sp-8) var(--sp-16);
@@ -2798,6 +2815,14 @@
              uploads" claim, so a convenience button would not be a small
              addition, it would remove the argument. -->
         <textarea id="fb-note" rows="3" placeholder="write your feedback here, or paste a screenshot"></textarea>
+        <!-- THE ANSWER TO A "HOW DO I" NOTE (js/v2/help-hint.js). Empty and hidden
+             until the note asks where a tool is; then one line says where, and,
+             where we can open that tool, one button does. Text comes from
+             js/locales help.* (drafts, TODO(copy)), so no words live here. -->
+        <div id="fb-help" hidden>
+          <p id="fb-help-text"></p>
+          <button type="button" id="fb-help-act" hidden></button>
+        </div>
         <!-- THE SECOND ASK ON A BARE "BUG" NOTE (js/core/bug-note.js). Hidden until
              someone picks Kurang, writes only "bug" and presses Kirim; then it asks
              what they were doing, and the next Kirim sends whatever the box holds.
